@@ -27,13 +27,20 @@ async function pick(text, title) {
   input.focus();
   input.value = text;
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  click(await waitFor(() => [...document.querySelectorAll("#search li")].find((li) => li.querySelector(".title").textContent === title)));
+  click(
+    await waitFor(() =>
+      [...document.querySelectorAll("#search li")].find((li) => li.querySelector(".title").textContent === title),
+    ),
+  );
 }
 
 test("a first visit shows the welcome with the glacier count, and help ends the controls", async () => {
   const welcome = await waitFor(() => $("#sidebar .welcome"));
   assert.equal(welcome.hidden, false);
-  assert.equal(welcome.querySelector("h2").textContent, "Explore the 274,531 glaciers of the Randolph Glacier Inventory\u00a07.0");
+  assert.equal(
+    welcome.querySelector("h2").textContent,
+    "Explore the 274,531 glaciers of the Randolph Glacier Inventory\u00a07.0",
+  );
   assert.equal($("#controls").lastElementChild, help());
 });
 
@@ -89,7 +96,11 @@ test("the tour moves on as the reader acts: a glacier, the card, Use this data, 
   assert.ok(usedataOpen());
   assert.ok($(".tour").classList.contains("covering"));
   assert.ok($(".tour").textContent.includes("Close to continue the tour"));
-  assert.deepEqual(ringed(), [$('dialog.usedata button[aria-label="Close"]')], "the ring points at the dialog's close button");
+  assert.deepEqual(
+    ringed(),
+    [$('dialog.usedata button[aria-label="Close"]')],
+    "the ring points at the dialog's close button",
+  );
   click($('dialog.usedata button[aria-label="Close"]'));
   assert.equal(title(), "Layers");
   assert.deepEqual(ringed(), [$("#layers .layers-thumb")]);

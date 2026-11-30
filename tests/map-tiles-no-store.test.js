@@ -30,5 +30,8 @@ test("a tile request reads the archive with cache: no-store", async () => {
   await handler({ url: `pmtiles://${ARCHIVE}/0/0/0`, type: "arrayBuffer" }, new AbortController()).catch(() => {});
   const reads = log.filter((r) => r.url === ARCHIVE);
   assert.ok(reads.length > 0, "the archive was not read");
-  assert.deepEqual(reads.map((r) => r.cache), reads.map(() => "no-store"));
+  assert.deepEqual(
+    reads.map((r) => r.cache),
+    reads.map(() => "no-store"),
+  );
 });

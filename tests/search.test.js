@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { buildGlacierIndex, parseIds, rankHits, searchGlaciers, searchRegions } from "../js/search.js";
 import { searchPlaces } from "../js/photon.js";
+import { buildGlacierIndex, parseIds, rankHits, searchGlaciers, searchRegions } from "../js/search.js";
 
 const CID = (code, n) => `RGI2000-v7.0-C-${code}-${String(n).padStart(5, "0")}`;
 const ID = (code, n) => `RGI2000-v7.0-G-${code}-${String(n).padStart(5, "0")}`;
@@ -31,18 +30,28 @@ test("an ID names a glacier, a complex or both", () => {
 
 test("a bare ID lists the glacier first and the complex second, each when it exists", () => {
   const hits = searchGlaciers(idx, "11-00001");
-  assert.deepEqual(hits.map((h) => [h.kind, h.title, h.subtitle]), [
-    ["glacier", UNNAMED_ID, `Glacier · ${UNNAMED_ID} · Central Europe`],
-    ["complex", CID("11", 1), "Complex · Central Europe"],
-  ]);
+  assert.deepEqual(
+    hits.map((h) => [h.kind, h.title, h.subtitle]),
+    [
+      ["glacier", UNNAMED_ID, `Glacier · ${UNNAMED_ID} · Central Europe`],
+      ["complex", CID("11", 1), "Complex · Central Europe"],
+    ],
+  );
   assert.equal(hits[1].complexId, CID("11", 1));
   assert.ok(hits[0].score > hits[1].score);
   assert.ok(hits[1].score > 900, "a complex ID outranks every name");
-  assert.deepEqual(searchGlaciers(idx, "11-01323").map((h) => h.kind), ["complex"], "no glacier 11-01323");
+  assert.deepEqual(
+    searchGlaciers(idx, "11-01323").map((h) => h.kind),
+    ["complex"],
+    "no glacier 11-01323",
+  );
 });
 
 test("a complex ID finds only that complex, when it exists", () => {
-  assert.deepEqual(searchGlaciers(idx, "C-11-01323").map((h) => [h.kind, h.complexId]), [["complex", CID("11", 1323)]]);
+  assert.deepEqual(
+    searchGlaciers(idx, "C-11-01323").map((h) => [h.kind, h.complexId]),
+    [["complex", CID("11", 1323)]],
+  );
   assert.deepEqual(searchGlaciers(idx, "C-11-02596"), []);
   const [hit] = searchGlaciers(idx, CID("01", 5));
   assert.equal(hit.subtitle, "Complex", "no region name for code 01");
@@ -113,7 +122,13 @@ test("a short query gives no hits and the limit caps the list", () => {
 });
 
 const regions = [
-  { level: 1, o1region: "11", o2region: "11-00", full_name: "Central Europe", bbox: { xmin: 1, ymin: 2, xmax: 3, ymax: 4 } },
+  {
+    level: 1,
+    o1region: "11",
+    o2region: "11-00",
+    full_name: "Central Europe",
+    bbox: { xmin: 1, ymin: 2, xmax: 3, ymax: 4 },
+  },
   { level: 2, o1region: "11", o2region: "11-01", full_name: "Alps", bbox: { xmin: 5, ymin: 6, xmax: 7, ymax: 8 } },
 ];
 
@@ -139,18 +154,27 @@ test("a strong place outranks a weak fuzzy glacier", () => {
 test("rankHits keeps input order on ties and applies the limit", () => {
   const a = [placeHit("a"), placeHit("b")];
   const c = [placeHit("c")];
-  assert.deepEqual(rankHits(a, c).map((hit) => hit.title), ["a", "b", "c"]);
+  assert.deepEqual(
+    rankHits(a, c).map((hit) => hit.title),
+    ["a", "b", "c"],
+  );
   assert.equal(rankHits(a, c, 2).length, 2);
 });
 
 test("Photon results map to place hits with decaying scores", async () => {
   let url;
   const features = [
-    { properties: { name: "Matterhorn", osm_value: "peak", country: "Switzerland" }, geometry: { coordinates: [7.65, 45.97] } },
+    {
+      properties: { name: "Matterhorn", osm_value: "peak", country: "Switzerland" },
+      geometry: { coordinates: [7.65, 45.97] },
+    },
     { properties: { osm_value: "peak" }, geometry: { coordinates: [0, 0] } },
     { properties: { name: "Zermatt", country: "Switzerland" }, geometry: { coordinates: [7.75, 46.02] } },
     { properties: { name: "Nowhere" }, geometry: { coordinates: [1, 2] } },
-    { properties: { name: "Aletsch", osm_value: "glacier", country: "Switzerland" }, geometry: { coordinates: [8, 46.5] } },
+    {
+      properties: { name: "Aletsch", osm_value: "glacier", country: "Switzerland" },
+      geometry: { coordinates: [8, 46.5] },
+    },
     { properties: { name: "Binntal", osm_value: "nature_reserve" }, geometry: { coordinates: [8.2, 46.4] } },
   ];
   const fetch = async (u) => {
@@ -194,5 +218,8 @@ test("a query with over 1,000 fuzzy matches is still ranked by uFuzzy", async ()
   const [found, , order] = new uFuzzy().search(folded, "ab", false, 1e4);
   const expected = order.map((k) => found[k]);
   assert.notDeepEqual(expected.slice(0, 5), [0, 1, 2, 3, 4]);
-  assert.deepEqual(searchGlaciers(big, "ab", 5).map((hit) => hit.row), expected.slice(0, 5));
+  assert.deepEqual(
+    searchGlaciers(big, "ab", 5).map((hit) => hit.row),
+    expected.slice(0, 5),
+  );
 });

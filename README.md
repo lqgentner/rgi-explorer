@@ -53,9 +53,11 @@ mirror and never enters the site.
 
 ## Toolchain
 
-There is no bundler and no other toolchain: Node runs the development server,
-the tests and the site's staging. npm installs the page's libraries into
-`node_modules/`, and an import map in `index.html` loads them unchanged.
+There is no bundler: Node runs the development server, the tests and the
+site's staging. Biome formats and lints the code (`npm run lint`, `npm run
+format`), and TypeScript checks its types (`npm run typecheck`). npm installs
+the page's libraries into `node_modules/`, and an import map in `index.html`
+loads them unchanged.
 `scripts/stage-libraries.mjs` copies them into the Pages site.
 
 Dependabot opens pull requests for the npm libraries and the GitHub Actions

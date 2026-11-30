@@ -24,9 +24,15 @@ function fixtureFetch(edit = () => {}) {
 test("resolves the glaciers assets to absolute URLs", async () => {
   const c = await loadCatalog(ROOT, fixtureFetch());
   assert.equal(c.version, "7.0");
-  assert.equal(c.collections.glaciers.dataUrl, "https://data.source.coop/lqgentner/rgi/v7.0/glaciers/rgi7.0-glaciers.parquet");
+  assert.equal(
+    c.collections.glaciers.dataUrl,
+    "https://data.source.coop/lqgentner/rgi/v7.0/glaciers/rgi7.0-glaciers.parquet",
+  );
   assert.equal(c.collections.glaciers.pmtilesUrl, "https://data.source.coop/lqgentner/rgi/v7.0/rgi7.0.pmtiles");
-  assert.equal(c.collections.regions.styleUrl, "https://data.source.coop/lqgentner/rgi/v7.0/regions/styles/regions.json");
+  assert.equal(
+    c.collections.regions.styleUrl,
+    "https://data.source.coop/lqgentner/rgi/v7.0/regions/styles/regions.json",
+  );
   assert.equal(c.collections.glaciers.id, "rgi-v7-0-glaciers");
 });
 
@@ -34,17 +40,23 @@ test("names the publisher and the version from their catalogs, and lists the pub
   const c = await loadCatalog(ROOT, fixtureFetch());
   assert.equal(c.title, "Randolph Glacier Inventory Mirror");
   assert.equal(c.versionTitle, "RGI 7.0");
-  assert.deepEqual(c.publications.map((p) => p.doi), ["10.5281/zenodo.8362857"]);
+  assert.deepEqual(
+    c.publications.map((p) => p.doi),
+    ["10.5281/zenodo.8362857"],
+  );
 });
 
 test("a collection linked from the root has no version title, not the publisher's", async () => {
-  const flat = await loadCatalog(ROOT, fixtureFetch((path, json) => {
-    if (path !== "catalog.json") return;
-    json.links = json.links.filter((l) => l.rel !== "child");
-    for (const name of ["glaciers", "complexes", "intersects", "centerlines", "regions"]) {
-      json.links.push({ rel: "child", href: `./v7.0/${name}/collection.json` });
-    }
-  }));
+  const flat = await loadCatalog(
+    ROOT,
+    fixtureFetch((path, json) => {
+      if (path !== "catalog.json") return;
+      json.links = json.links.filter((l) => l.rel !== "child");
+      for (const name of ["glaciers", "complexes", "intersects", "centerlines", "regions"]) {
+        json.links.push({ rel: "child", href: `./v7.0/${name}/collection.json` });
+      }
+    }),
+  );
   assert.equal(flat.title, "Randolph Glacier Inventory Mirror");
   assert.equal(flat.versionTitle, null);
 });
@@ -68,12 +80,15 @@ test("picks the glaciers' GeoParquet and names table by key, whatever their orde
   assert.equal(glaciers.namesSize, 197967);
   assert.equal(complexes.namesUrl, null, "only the glaciers have a names table");
 
-  const swapped = await loadCatalog(ROOT, fixtureFetch((path, json) => {
-    if (path === "v7.0/glaciers/collection.json") {
-      const { names, ...rest } = json.assets;
-      json.assets = { names, ...rest };
-    }
-  }));
+  const swapped = await loadCatalog(
+    ROOT,
+    fixtureFetch((path, json) => {
+      if (path === "v7.0/glaciers/collection.json") {
+        const { names, ...rest } = json.assets;
+        json.assets = { names, ...rest };
+      }
+    }),
+  );
   assert.equal(swapped.collections.glaciers.dataUrl, glaciers.dataUrl);
   assert.equal(swapped.collections.glaciers.namesUrl, glaciers.namesUrl);
   assert.equal(swapped.glacierCount, 274531);
@@ -179,12 +194,18 @@ test("reads the glacier count from the data asset's table:row_count", async () =
 test("the glacier count is null without a usable table:row_count", async () => {
   const dataAsset = (json) => Object.values(json.assets ?? {}).find((a) => a.roles?.includes("data"));
   const glaciers = (path) => path === "v7.0/glaciers/collection.json";
-  const missing = await loadCatalog(ROOT, fixtureFetch((path, json) => {
-    if (glaciers(path)) delete dataAsset(json)["table:row_count"];
-  }));
+  const missing = await loadCatalog(
+    ROOT,
+    fixtureFetch((path, json) => {
+      if (glaciers(path)) delete dataAsset(json)["table:row_count"];
+    }),
+  );
   assert.equal(missing.glacierCount, null);
-  const odd = await loadCatalog(ROOT, fixtureFetch((path, json) => {
-    if (glaciers(path)) dataAsset(json)["table:row_count"] = "many";
-  }));
+  const odd = await loadCatalog(
+    ROOT,
+    fixtureFetch((path, json) => {
+      if (glaciers(path)) dataAsset(json)["table:row_count"] = "many";
+    }),
+  );
   assert.equal(odd.glacierCount, null);
 });

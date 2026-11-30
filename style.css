@@ -132,7 +132,7 @@ body {
 body {
   background: var(--surface);
   color: var(--text);
-  font: 400 14px/1.4 var(--font);
+  font: 400 14px / 1.4 var(--font);
 }
 
 code,
@@ -205,7 +205,6 @@ kbd {
   left: -10000px;
   pointer-events: none;
 }
-
 
 .icon {
   width: 1.25em;
@@ -397,6 +396,7 @@ button:focus-visible {
 }
 
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: hidden beats every display a component sets. */
   display: none !important;
 }
 
@@ -587,13 +587,17 @@ button:focus-visible {
   box-shadow: var(--shadow);
   transform: translateX(-100%);
   visibility: hidden;
-  transition: transform var(--grow-time) ease-out, visibility 0s linear var(--grow-time);
+  transition:
+    transform var(--grow-time) ease-out,
+    visibility 0s linear var(--grow-time);
 }
 
 .layers.open .layers-drawer {
   transform: none;
   visibility: visible;
-  transition: transform var(--grow-time) ease-out, visibility 0s;
+  transition:
+    transform var(--grow-time) ease-out,
+    visibility 0s;
 }
 
 /*
@@ -702,7 +706,9 @@ button:focus-visible {
 
 .layer-toggle:focus-visible .layer-preview,
 .base-tile:focus-visible img {
-  box-shadow: 0 0 0 5px var(--surface), 0 0 0 7px var(--accent);
+  box-shadow:
+    0 0 0 5px var(--surface),
+    0 0 0 7px var(--accent);
 }
 
 .layer-toggle[aria-pressed="true"] .layer-name,
@@ -728,6 +734,7 @@ button:focus-visible {
   font-weight: 600;
   visibility: hidden;
   content: attr(data-label);
+  /* biome-ignore lint/suspicious/noDuplicateProperties: a fallback for browsers without alternative text in content. */
   content: attr(data-label) / "";
 }
 
@@ -1138,7 +1145,10 @@ button:focus-visible {
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    transition: opacity 160ms ease-out, scale 160ms ease-out, visibility 160ms;
+    transition:
+      opacity 160ms ease-out,
+      scale 160ms ease-out,
+      visibility 160ms;
   }
 
   .compass-turn,
@@ -1707,7 +1717,9 @@ body:has(#search.fullscreen) .welcome {
  */
 @media (min-width: 641px) {
   #card {
-    transition: translate var(--slide), visibility var(--slide);
+    transition:
+      translate var(--slide),
+      visibility var(--slide);
   }
 
   /* The white panel's shadow, under the sidebar and sliding with it. */
@@ -1727,18 +1739,22 @@ body:has(#search.fullscreen) .welcome {
   }
 
   #card[hidden] {
+    /* biome-ignore lint/complexity/noImportantStyles: beats [hidden], so the sidebar can slide out. */
     display: block !important;
     translate: calc(-100% - 16px) 0;
     visibility: hidden;
   }
 
   #card[hidden] > .card.current[hidden] {
+    /* biome-ignore lint/complexity/noImportantStyles: beats [hidden], so the slide out shows the panel. */
     display: block !important;
   }
 
   #layers,
   #status {
-    transition: left var(--slide), max-width var(--slide);
+    transition:
+      left var(--slide),
+      max-width var(--slide);
   }
 
   body.card-open #status {
@@ -2098,7 +2114,10 @@ table.members .num {
   .popover[popover] {
     margin: 8px 0 8px -10px;
     position-area: bottom span-right;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
   }
 }
 
@@ -2659,7 +2678,6 @@ dialog.usedata {
   margin: var(--usedata-top) auto auto;
 }
 
-
 .segmented {
   margin: 12px 0 0;
   padding: 0;
@@ -3001,7 +3019,9 @@ dialog.usedata {
     background: var(--surface);
     box-shadow: var(--shadow);
     transform: translateY(calc(100% - var(--sheet-visible, 160px)));
-    transition: transform 220ms ease-out, z-index 0s 220ms;
+    transition:
+      transform 220ms ease-out,
+      z-index 0s 220ms;
   }
 
   /*
@@ -3037,7 +3057,10 @@ dialog.usedata {
    * hide once it rests above compact.
    */
   #status {
-    transition: translate 220ms ease-out, opacity 220ms ease-out, visibility 220ms;
+    transition:
+      translate 220ms ease-out,
+      opacity 220ms ease-out,
+      visibility 220ms;
   }
 
   body.card-open #status {
@@ -3072,7 +3095,6 @@ dialog.usedata {
     flex: 1;
     overflow-y: auto;
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
-    touch-action: pan-y;
     touch-action: pan-y pinch-zoom;
     overscroll-behavior-y: contain;
   }

@@ -20,16 +20,24 @@ const MORTERATSCH = "RGI2000-v7.0-G-11-00001";
 /* A glacier fit leaves half the glacier's size free on every side, so the map around it shows. */
 const around = ([[x0, y0], [x1, y1]]) => {
   const [dx, dy] = [(x1 - x0) * 0.5, (y1 - y0) * 0.5];
-  return [[x0 - dx, y0 - dy], [x1 + dx, y1 + dy]];
+  return [
+    [x0 - dx, y0 - dy],
+    [x1 + dx, y1 + dy],
+  ];
 };
-const ALETSCH_BBOX = around([[7.931361, 46.397437], [8.087402, 46.563295]]);
+const ALETSCH_BBOX = around([
+  [7.931361, 46.397437],
+  [8.087402, 46.563295],
+]);
 const PYTHON = `import geopandas as gpd\n\nurl = "${GLACIERS_URL}"\ngdf = gpd.read_parquet(url, filters=[("rgi_id", "==", "${ALETSCH}")])\n`;
 
 const ZERMATT = {
-  features: [{
-    properties: { name: "Zermatt", osm_value: "village", country: "Switzerland" },
-    geometry: { type: "Point", coordinates: [7.7491, 46.0207] },
-  }],
+  features: [
+    {
+      properties: { name: "Zermatt", osm_value: "village", country: "Switzerland" },
+      geometry: { type: "Point", coordinates: [7.7491, 46.0207] },
+    },
+  ],
 };
 const jsonResponse = (data) => new Response(JSON.stringify(data), { status: 200 });
 
@@ -39,7 +47,8 @@ let hold = null;
 async function extra(url, init) {
   if (hold && url === GLACIERS_URL && (init.method ?? "GET") === "GET") await hold;
   const u = new URL(url);
-  if (u.host === "photon.komoot.io") return jsonResponse(u.searchParams.get("q") === "zermatt" ? ZERMATT : { features: [] });
+  if (u.host === "photon.komoot.io")
+    return jsonResponse(u.searchParams.get("q") === "zermatt" ? ZERMATT : { features: [] });
   if (u.host === "query.wikidata.org") return jsonResponse(fixture("wikidata/aletsch.json"));
   if (u.host === "commons.wikimedia.org") {
     return jsonResponse(u.searchParams.get("generator") ? { query: { pages: {} } } : fixture("commons/aletsch.json"));
@@ -73,8 +82,13 @@ async function search(text) {
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
 }
 async function pick(title, subtitle = "") {
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === title && li.querySelector(".subtitle").textContent.includes(subtitle)));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find(
+      (li) =>
+        li.querySelector(".title").textContent === title &&
+        li.querySelector(".subtitle").textContent.includes(subtitle),
+    ),
+  );
   click(row);
 }
 
@@ -92,8 +106,16 @@ test("the page mounts the search, the controls and the status line, with no card
 
 test("searching aletsch and picking it opens the card, selects it and fits its bbox", async () => {
   map.sourceFeatures = [
-    { sourceLayer: "glaciers", properties: { rgi_id: ALETSCH }, geometry: { type: "Polygon", coordinates: RINGS.slice(0, 25) } },
-    { sourceLayer: "glaciers", properties: { rgi_id: ALETSCH }, geometry: { type: "MultiPolygon", coordinates: [RINGS.slice(25)] } },
+    {
+      sourceLayer: "glaciers",
+      properties: { rgi_id: ALETSCH },
+      geometry: { type: "Polygon", coordinates: RINGS.slice(0, 25) },
+    },
+    {
+      sourceLayer: "glaciers",
+      properties: { rgi_id: ALETSCH },
+      geometry: { type: "MultiPolygon", coordinates: [RINGS.slice(25)] },
+    },
   ];
   map.tilesLoaded = false;
   await search("aletsch");
@@ -116,7 +138,9 @@ test("searching aletsch and picking it opens the card, selects it and fits its b
 
 test("both tabs render from the glacier's row", async () => {
   await waitFor(() => $("#card .panel-hypsometry svg"));
-  const region = [...document.querySelectorAll("#card .row")].find((r) => r.querySelector(".row-label").firstChild.textContent === "Region");
+  const region = [...document.querySelectorAll("#card .row")].find(
+    (r) => r.querySelector(".row-label").firstChild.textContent === "Region",
+  );
   assert.equal(region.querySelector(".row-value").textContent, "11 · Central Europe");
   assert.ok(document.querySelectorAll("#card .key-tile").length >= 6);
   click($("#card-tab-hypsometry"));
@@ -129,13 +153,21 @@ test("both tabs render from the glacier's row", async () => {
 test("the photo lookup waits for the map, reads the outline pieces and fills the photo area", async () => {
   await waitFor(() => map.handlers.idle?.length);
   assert.ok($("#card .photo img.photo-crop"), "the imagery crop shows while the lookup waits");
-  assert.equal(log.filter(({ url }) => url.startsWith("https://query.wikidata.org/")).length, 0, "no lookup before the tiles load");
+  assert.equal(
+    log.filter(({ url }) => url.startsWith("https://query.wikidata.org/")).length,
+    0,
+    "no lookup before the tiles load",
+  );
   map.tilesLoaded = true;
   map.fire("idle");
   await waitFor(() => $("#card .photo img:not(.photo-crop)"));
   assert.ok(map.calls.includes("querySourceFeatures data"));
   const sparql = log.find(({ url }) => url.startsWith("https://query.wikidata.org/"));
-  assert.match(new URL(sparql.url).searchParams.get("query"), /P6799 "G008032E46504N"/, "the GLIMS ID comes from the row");
+  assert.match(
+    new URL(sparql.url).searchParams.get("query"),
+    /P6799 "G008032E46504N"/,
+    "the GLIMS ID comes from the row",
+  );
   assert.match($("#card .photo img:not(.photo-crop)").getAttribute("src"), /^https:\/\/thumb\.wikimedia\.org\//);
 });
 
@@ -149,7 +181,11 @@ test("the imagery's viewer frames its own crop and asks identify for it", async 
   const src = new URL(img.getAttribute("src"));
   assert.equal(src.origin + src.pathname, ESRI_EXPORT);
   assert.equal(src.searchParams.get("size"), `${w},${hgt}`);
-  const identify = await waitFor(() => log.find(({ url }) => url.startsWith(ESRI_IDENTIFY) && new URL(url).searchParams.get("imageDisplay") === `${w},${hgt},96`));
+  const identify = await waitFor(() =>
+    log.find(
+      ({ url }) => url.startsWith(ESRI_IDENTIFY) && new URL(url).searchParams.get("imageDisplay") === `${w},${hgt},96`,
+    ),
+  );
   assert.ok(identify, "the viewer's credit asks about its own extent and size");
   viewer.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   assert.equal(viewer.open || viewer.hasAttribute("open"), false);
@@ -169,7 +205,9 @@ test("Share copies the page address and says so", async () => {
   await waitFor(() => copied.length);
   assert.equal(copied.at(-1), window.location.href);
   assert.match(copied.at(-1), /glacier=RGI2000-v7\.0-G-11-02596/);
-  await waitFor(() => [...document.querySelectorAll('[aria-live="polite"]')].some((n) => n.textContent === "Link copied"));
+  await waitFor(() =>
+    [...document.querySelectorAll('[aria-live="polite"]')].some((n) => n.textContent === "Link copied"),
+  );
   /* It points at the button pressed, where the reader is looking. */
   assert.ok(["above", "below"].includes($("#notice").dataset.side));
   assert.ok($("#notice").style.top && $("#notice").style.left);
@@ -187,16 +225,21 @@ test("clicking a glacier opens the card and writes ?glacier=", async () => {
   /* Morteratsch's bbox, 8.1 to 8.11° E and 46.1 to 46.11° N, drawn 100 px square right of the card. */
   map.screen = { origin: [8.1 - 0.06, 46.1 - 0.03], scale: 10000 };
   try {
-    map.rendered = [{
-      layer: { id: "glaciers-fill" },
-      properties: { rgi_id: MORTERATSCH, display_name: "Morteratsch", o1region: "11", area_km2: 0.5 },
-    }];
+    map.rendered = [
+      {
+        layer: { id: "glaciers-fill" },
+        properties: { rgi_id: MORTERATSCH, display_name: "Morteratsch", o1region: "11", area_km2: 0.5 },
+      },
+    ];
     map.fire("click", { point: { x: 200, y: 200 } });
     assert.equal($("#card .card-title").textContent, "Morteratsch");
     assert.equal(params().get("glacier"), MORTERATSCH);
     assert.deepEqual(map.getLayer("selection-outline").filter, ["==", ["get", "rgi_id"], MORTERATSCH]);
     /* The photo lookup waits for the camera's decision. */
-    await waitFor(() => log.some(({ url }) => url.startsWith("https://query.wikidata.org/") && url.includes("G001000E46000N")), 1000);
+    await waitFor(
+      () => log.some(({ url }) => url.startsWith("https://query.wikidata.org/") && url.includes("G001000E46000N")),
+      1000,
+    );
     await settle();
     assert.equal(fits(), before, "a click on a glacier well in view does not move the map");
   } finally {
@@ -218,9 +261,14 @@ test("a failing outline query still leaves the imagery crop", async () => {
     throw new Error("the source is gone");
   };
   try {
-    map.rendered = [{ layer: { id: "glaciers-fill" }, properties: { rgi_id: "RGI2000-v7.0-G-11-00003", o1region: "11" } }];
+    map.rendered = [
+      { layer: { id: "glaciers-fill" }, properties: { rgi_id: "RGI2000-v7.0-G-11-00003", o1region: "11" } },
+    ];
     map.fire("click", { point: { x: 220, y: 220 } });
-    await waitFor(() => log.some(({ url }) => url.startsWith("https://query.wikidata.org/") && url.includes("G003000E46000N")), 1000);
+    await waitFor(
+      () => log.some(({ url }) => url.startsWith("https://query.wikidata.org/") && url.includes("G003000E46000N")),
+      1000,
+    );
     await waitFor(() => $("#card .photo img.photo-crop"), 1000);
   } finally {
     delete map.querySourceFeatures;
@@ -240,7 +288,12 @@ test("clicking empty map closes the card", () => {
 test("the search bar's Close button closes the card on desktop", async () => {
   const close = $('#search button[aria-label="Close"]');
   assert.equal(close.hidden, true, "no glacier, no Close");
-  map.rendered = [{ layer: { id: "glaciers-fill" }, properties: { rgi_id: MORTERATSCH, display_name: "Morteratsch", o1region: "11" } }];
+  map.rendered = [
+    {
+      layer: { id: "glaciers-fill" },
+      properties: { rgi_id: MORTERATSCH, display_name: "Morteratsch", o1region: "11" },
+    },
+  ];
   map.fire("click", { point: { x: 200, y: 200 } });
   assert.equal(close.hidden, false);
   click(close);
@@ -254,8 +307,11 @@ test("the search bar's Close button closes the card on desktop", async () => {
 
 test("a region pick made while a glacier's bbox is read keeps the region fit", async () => {
   await search("athabasca");
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === "Athabasca Glacier"));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find(
+      (li) => li.querySelector(".title").textContent === "Athabasca Glacier",
+    ),
+  );
   let release;
   hold = new Promise((resolve) => {
     release = resolve;
@@ -264,12 +320,22 @@ test("a region pick made while a glacier's bbox is read keeps the region fit", a
   assert.equal(params().get("glacier"), "RGI2000-v7.0-G-03-00002");
   await search("central europe");
   await pick("Central Europe", "Glacier region · 11");
-  assert.deepEqual(map.lastFit.bounds, [[-1.5, 41], [20, 48.5]]);
+  assert.deepEqual(map.lastFit.bounds, [
+    [-1.5, 41],
+    [20, 48.5],
+  ]);
   release();
   hold = null;
   await waitFor(() => $("#card .card-title")?.textContent === "Athabasca Glacier");
   await settle(20);
-  assert.deepEqual(map.lastFit.bounds, [[-1.5, 41], [20, 48.5]], "the late glacier fit is dropped");
+  assert.deepEqual(
+    map.lastFit.bounds,
+    [
+      [-1.5, 41],
+      [20, 48.5],
+    ],
+    "the late glacier fit is dropped",
+  );
   map.rendered = [];
   map.fire("click", { point: { x: 1, y: 1 } });
   assert.equal($("#card").hidden, true);
@@ -277,8 +343,11 @@ test("a region pick made while a glacier's bbox is read keeps the region fit", a
 
 test("a drag while a glacier's bbox is read drops the late fit", async () => {
   await search("athabasca");
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === "Athabasca Glacier"));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find(
+      (li) => li.querySelector(".title").textContent === "Athabasca Glacier",
+    ),
+  );
   let release;
   hold = new Promise((resolve) => {
     release = resolve;
@@ -298,8 +367,11 @@ test("a drag while a glacier's bbox is read drops the late fit", async () => {
 
 test("a zoom-button click while a glacier's bbox is read drops the late fit", async () => {
   await search("athabasca");
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === "Athabasca Glacier"));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find(
+      (li) => li.querySelector(".title").textContent === "Athabasca Glacier",
+    ),
+  );
   let release;
   hold = new Promise((resolve) => {
     release = resolve;
@@ -319,8 +391,11 @@ test("a zoom-button click while a glacier's bbox is read drops the late fit", as
 
 test("a camera move without a user event keeps the glacier fit", async () => {
   await search("athabasca");
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === "Athabasca Glacier"));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find(
+      (li) => li.querySelector(".title").textContent === "Athabasca Glacier",
+    ),
+  );
   const before = fits();
   click(row);
   map.fire("movestart", {});
@@ -333,13 +408,23 @@ test("a region pick fits the region's bbox and a place pick jumps to zoom 12", a
   await search("central europe");
   await pick("Central Europe", "Glacier region · 11");
   await waitFor(() => map.lastFit.bounds[0][0] === -1.5);
-  assert.deepEqual(map.lastFit.bounds, [[-1.5, 41], [20, 48.5]]);
+  assert.deepEqual(map.lastFit.bounds, [
+    [-1.5, 41],
+    [20, 48.5],
+  ]);
   assert.equal(map.lastFit.options.padding.left, 24, "no card, no card padding");
 
   await search("north asia");
   await pick("North Asia", "Glacier region · 10");
   await waitFor(() => map.lastFit.bounds[0][0] === -180);
-  assert.deepEqual(map.lastFit.bounds, [[-180, 31], [180, 78]], "a 360° region fits the world's width");
+  assert.deepEqual(
+    map.lastFit.bounds,
+    [
+      [-180, 31],
+      [180, 78],
+    ],
+    "a 360° region fits the world's width",
+  );
 
   await search("zermatt");
   await pick("Zermatt");

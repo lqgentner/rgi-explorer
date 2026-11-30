@@ -48,15 +48,27 @@ test("a glacier id of the wrong case or with padding is dropped", () => {
 });
 
 test("a hash out of range or half numeric gives no view", () => {
-  for (const hash of ["#11/91/0", "#11/0/181", "#25/0/0", "#-1/0/0", "#11/-91/0", "#11/0/-181", "#Infinity/0/0", "#1e3/0/0", "#11/46.48", "#11/a/7.99", "#11/1/2/3"]) {
+  for (const hash of [
+    "#11/91/0",
+    "#11/0/181",
+    "#25/0/0",
+    "#-1/0/0",
+    "#11/-91/0",
+    "#11/0/-181",
+    "#Infinity/0/0",
+    "#1e3/0/0",
+    "#11/46.48",
+    "#11/a/7.99",
+    "#11/1/2/3",
+  ]) {
     assert.equal(parseState(new URL(`https://x/${hash}`)).view, null, hash);
   }
 });
 
 test("view numbers are rounded and trailing zeros dropped", () => {
   const state = parseState(new URL("https://x/"));
-  state.view = { zoom: 3.14159, lat: 46.123456, lon: -7.5 };
-  assert.equal(writeState(state, new URL("https://x/")), "https://x/#3.14/46.1235/-7.5");
+  state.view = { zoom: 5.12345, lat: 46.123456, lon: -7.5 };
+  assert.equal(writeState(state, new URL("https://x/")), "https://x/#5.12/46.1235/-7.5");
 });
 
 test("a query parameter the state does not own survives writeState", () => {

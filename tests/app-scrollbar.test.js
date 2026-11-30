@@ -11,7 +11,10 @@ import { parquetFiles, servedFetch } from "./helpers/served.js";
 const ID = "RGI2000-v7.0-G-11-00001";
 
 test("the sidebar measures its scrollbar, keeps it outside the content and fits the map past it", async () => {
-  const page = await loadPage({ url: `https://lqgentner.github.io/rgi-explorer/?glacier=${ID}`, fetch: servedFetch(parquetFiles()) });
+  const page = await loadPage({
+    url: `https://lqgentner.github.io/rgi-explorer/?glacier=${ID}`,
+    fetch: servedFetch(parquetFiles()),
+  });
   globalThis.hyparquet = hyparquet;
   const card = page.document.getElementById("card");
   let outer = 423;
@@ -24,7 +27,11 @@ test("the sidebar measures its scrollbar, keeps it outside the content and fits 
   assert.equal(page.map.lastFit.options.padding.left, 408 + 15 + 24);
   outer = 425;
   page.window.dispatchEvent(new page.window.Event("resize"));
-  assert.equal(root.style.getPropertyValue("--scrollbar"), "17px", "zoom changes the width, so a resize measures again");
+  assert.equal(
+    root.style.getPropertyValue("--scrollbar"),
+    "17px",
+    "zoom changes the width, so a resize measures again",
+  );
   page.setPhone(true);
   assert.equal(root.style.getPropertyValue("--scrollbar"), "0px", "the phone has no sidebar");
   page.map.fire("idle");

@@ -31,6 +31,9 @@ test("the search and the credits show while the regions are read; a linked glaci
   assert.equal(document.querySelector("#card").hidden, true, "the linked glacier waits for the regions");
 
   release();
-  await waitFor(() => !document.querySelector("#card").hidden && document.querySelector("#card").textContent.includes("Central Europe"));
+  await waitFor(
+    () =>
+      !document.querySelector("#card").hidden && document.querySelector("#card").textContent.includes("Central Europe"),
+  );
   assert.equal(document.querySelector("#notice").textContent, "");
 });

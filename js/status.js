@@ -5,7 +5,7 @@
 
 import { forgetfulCache } from "./archive.js";
 import { clampLat, EARTH_RADIUS, ESRI_ATTRIBUTION, TERRAIN_COVERAGE, TILE_SIZE } from "./config.js";
-import { PHONE, h, icon } from "./ui.js";
+import { h, icon, PHONE } from "./ui.js";
 
 const EARTH_CIRCUMFERENCE = 2 * Math.PI * EARTH_RADIUS;
 const OSM = { text: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" };
@@ -78,7 +78,10 @@ export function terrainProducers(sources) {
   const seen = new Set();
   return entries
     .filter(({ producer_short: name }) => name && !seen.has(name) && seen.add(name))
-    .map(({ producer_short: name, website }) => ({ text: `© ${name}`, href: WEB.test(website ?? "") ? website : null }));
+    .map(({ producer_short: name, website }) => ({
+      text: `© ${name}`,
+      href: WEB.test(website ?? "") ? website : null,
+    }));
 }
 
 /**
@@ -180,7 +183,9 @@ export function mountStatus(root, rgiMap, catalog, getState, { onPrivacy = null 
   /* A no-break space keeps "©" on the line of the name it belongs to. */
   const item = ({ text: raw, href }) => {
     const text = raw.replaceAll("© ", "© ");
-    return href ? h("a", { class: "credit", href, target: "_blank", rel: "noopener" }, text) : h("span", { class: "credit" }, text);
+    return href
+      ? h("a", { class: "credit", href, target: "_blank", rel: "noopener" }, text)
+      : h("span", { class: "credit" }, text);
   };
   const view = () => {
     const bounds = rgiMap.map.getBounds();
@@ -211,7 +216,11 @@ export function mountStatus(root, rgiMap, catalog, getState, { onPrivacy = null 
         { class: "credit-group" },
         ...items.flatMap((credit, i) => [
           i ? " " : null,
-          creditBox(i === 0 && label ? h("span", { class: "credit-label" }, label) : null, item(credit), i < items.length - 1 ? "," : null),
+          creditBox(
+            i === 0 && label ? h("span", { class: "credit-label" }, label) : null,
+            item(credit),
+            i < items.length - 1 ? "," : null,
+          ),
         ]),
       ),
     );

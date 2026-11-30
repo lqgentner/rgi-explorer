@@ -60,7 +60,10 @@ test("the dialog shows the operator, the storage, each service and the rights, a
   assert.equal(contact.textContent, "Contact");
   assert.match(contact.nextElementSibling.textContent, new RegExp(`run by ${OPERATOR.name}`));
   const policies = [...dialog.querySelectorAll("a.external")].map((a) => a.getAttribute("href"));
-  assert.deepEqual(policies, services.map((s) => s.link.href));
+  assert.deepEqual(
+    policies,
+    services.map((s) => s.link.href),
+  );
 
   dialog.querySelector(".privacy-close").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
   assert.equal(dialog.open || dialog.hasAttribute("open"), false);
@@ -81,9 +84,9 @@ test("it looks like the other dialogs and closes like them: Escape, and focus ba
   assert.ok(dialog.classList.contains("modal"), "the shared dialog box");
   assert.ok(dialog.querySelector(".privacy-close").classList.contains("pane-close"), "the grey ✕ of the other panes");
   assert.equal(dialog.querySelector(".pane-header h2").textContent, "Privacy", "the shared title");
-  const escape = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-  dialog.dispatchEvent(escape);
-  assert.equal(escape.defaultPrevented, true);
+  const escapeKey = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  dialog.dispatchEvent(escapeKey);
+  assert.equal(escapeKey.defaultPrevented, true);
   assert.equal(dialog.open || dialog.hasAttribute("open"), false);
   assert.equal(document.activeElement, link);
 });

@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import * as hyparquet from "hyparquet";
 
-import { REPO, load, loadPage, waitFor } from "./helpers/browser.js";
+import { load, loadPage, REPO, waitFor } from "./helpers/browser.js";
 import { DATA, GLACIERS_URL, NAMES_URL, parquetFiles, servedFetch } from "./helpers/served.js";
 
 const COLLECTION = `${DATA}v7.0/glaciers/collection.json`;
@@ -40,5 +40,8 @@ test("the search finds glaciers and complexes from the glaciers file and the com
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
   await waitFor(() => titles().includes("RGI2000-v7.0-C-11-01323"));
   assert.ok(log.some((r) => r.url === GLACIERS_URL));
-  assert.deepEqual(log.filter((r) => r.url === NAMES_URL), []);
+  assert.deepEqual(
+    log.filter((r) => r.url === NAMES_URL),
+    [],
+  );
 });

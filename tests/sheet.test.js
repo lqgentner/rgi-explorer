@@ -14,8 +14,7 @@ const { window, document } = page;
 const el = (id) => document.getElementById(id);
 
 /* jsdom lays nothing out: the sheet is 500 px tall and its body starts 90 px from its top. */
-const stub = (node, name, value) =>
-  Object.defineProperty(node, name, { configurable: true, writable: true, value });
+const stub = (node, name, value) => Object.defineProperty(node, name, { configurable: true, writable: true, value });
 stub(el("sheet"), "offsetHeight", 500);
 stub(el("sheet-body"), "offsetTop", 90);
 stub(el("sheet-body"), "scrollTop", 0);
@@ -34,7 +33,13 @@ const STOPS = [90 + 20, 325, 500];
 
 function pointer(target, type, y, { x = 100, time } = {}) {
   const event = new window.PointerEvent(type, {
-    bubbles: true, cancelable: true, pointerType: "touch", pointerId: 1, isPrimary: true, clientX: x, clientY: y,
+    bubbles: true,
+    cancelable: true,
+    pointerType: "touch",
+    pointerId: 1,
+    isPrimary: true,
+    clientX: x,
+    clientY: y,
   });
   if (time !== undefined) Object.defineProperty(event, "timeStamp", { value: time });
   target.dispatchEvent(event);
@@ -206,7 +211,10 @@ test("a drag up the body that reaches full height goes on to scroll the body, an
 test("the credits ride on the sheet's edge, fade as it rises and hide once it rests above compact", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const phone = css.slice(css.indexOf("/* Phone: the search bar, the bottom sheet"));
-  assert.match(phone, /body\.card-open #status \{\s*translate: 0 calc\(-1 \* var\(--sheet-visible[^;]*;\s*opacity: calc\(1 - var\(--sheet-rise/);
+  assert.match(
+    phone,
+    /body\.card-open #status \{\s*translate: 0 calc\(-1 \* var\(--sheet-visible[^;]*;\s*opacity: calc\(1 - var\(--sheet-rise/,
+  );
   assert.match(phone, /#sheet:not\(\[data-level="compact"\]\):not\(\.dragging\)\) #status \{\s*visibility: hidden;/);
   assert.match(phone, /body:has\(#sheet\.dragging\) #status \{\s*transition: none;/);
 });
@@ -214,15 +222,21 @@ test("the credits ride on the sheet's edge, fade as it rises and hide once it re
 test("the sheet's close button sits concentric in its corner, its disc centred on the name", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   assert.match(css, /--sheet-x-inset: 16px;/, "the band's own 16 px margin, which the name and the buttons keep too");
-  assert.match(css, /#sheet \{[^}]*border-radius: calc\(var\(--radius\) \+ var\(--sheet-x-inset\)\) calc\(var\(--radius\) \+ var\(--sheet-x-inset\)\) 0 0;/,
-    "the corner is the disc's radius plus its inset");
+  assert.match(
+    css,
+    /#sheet \{[^}]*border-radius: calc\(var\(--radius\) \+ var\(--sheet-x-inset\)\) calc\(var\(--radius\) \+ var\(--sheet-x-inset\)\) 0 0;/,
+    "the corner is the disc's radius plus its inset",
+  );
   assert.match(css, /#sheet-head \.card-close \{\s*top: var\(--sheet-x-inset\);\s*right: var\(--sheet-x-inset\);/);
 });
 
 test("at compact the buttons sit as far under the name's baseline as above the picture", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /#sheet\[data-level="compact"\] #sheet-head \.card-actions \{\s*padding-top: 9px;/,
-    "16 px less the 7 px the name's line box leaves under its baseline");
+  assert.match(
+    css,
+    /#sheet\[data-level="compact"\] #sheet-head \.card-actions \{\s*padding-top: 9px;/,
+    "16 px less the 7 px the name's line box leaves under its baseline",
+  );
 });
 
 /* Last: the sheet keeps the middle height the key numbers gave. */
@@ -266,14 +280,18 @@ test("onLevel tells the reader's drag, handle and tap from the page's own moves"
   setSheetLevel("full", { byReader: true });
   page.setPhone(false);
   page.setPhone(true);
-  assert.deepEqual(seen, [
-    ["compact", false],
-    ["middle", true],
-    ["full", true],
-    ["compact", true],
-    ["middle", true],
-    ["full", true],
-    ["full", false],
-    ["compact", false],
-  ], "the breakpoint moves the sheet, not the reader");
+  assert.deepEqual(
+    seen,
+    [
+      ["compact", false],
+      ["middle", true],
+      ["full", true],
+      ["compact", true],
+      ["middle", true],
+      ["full", true],
+      ["full", false],
+      ["compact", false],
+    ],
+    "the breakpoint moves the sheet, not the reader",
+  );
 });

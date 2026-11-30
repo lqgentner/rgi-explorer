@@ -107,12 +107,19 @@ function padded(reads) {
 }
 
 test("the footer comes from one read of the file's last 64 KB, or of footerFetch bytes", async () => {
-  for (const [footerFetch, size] of [[undefined, 1 << 16], [1 << 19, 1 << 19]]) {
+  for (const [footerFetch, size] of [
+    [undefined, 1 << 16],
+    [1 << 19, 1 << 19],
+  ]) {
     const reads = [];
     const buffer = padded(reads);
     const h = await openParquet(buffer, { footerFetch });
     assert.ok(h.groups.length > 0);
-    assert.deepEqual(reads, [[buffer.byteLength - size, buffer.byteLength]], "the fixture's footer fits in the first read");
+    assert.deepEqual(
+      reads,
+      [[buffer.byteLength - size, buffer.byteLength]],
+      "the fixture's footer fits in the first read",
+    );
   }
 });
 
@@ -153,7 +160,13 @@ test("a string source opens through asyncBufferFromUrl, past the HTTP cache", as
   const seen = [];
   const real = hyparquet.asyncBufferFromFile;
   const buffer = await real(file);
-  globalThis.hyparquet = { ...hyparquet, asyncBufferFromUrl: async (opts) => (seen.push(opts), buffer) };
+  globalThis.hyparquet = {
+    ...hyparquet,
+    asyncBufferFromUrl: async (opts) => {
+      seen.push(opts);
+      return buffer;
+    },
+  };
   try {
     const h = await openParquet("https://example.test/glaciers.parquet");
     assert.deepEqual(seen, [{ url: "https://example.test/glaciers.parquet", requestInit: { cache: "no-store" } }]);
@@ -179,8 +192,14 @@ test("a known size reads the file without a HEAD request, every read past the HT
   const h = await openParquet(FILE_URL, { byteLength: size });
   await readColumns(h, SEARCH_COLUMNS);
   assert.ok(log.length > 1);
-  assert.deepEqual(log.filter((r) => r.method === "HEAD"), []);
-  assert.deepEqual(log.filter((r) => r.cache !== "no-store"), []);
+  assert.deepEqual(
+    log.filter((r) => r.method === "HEAD"),
+    [],
+  );
+  assert.deepEqual(
+    log.filter((r) => r.cache !== "no-store"),
+    [],
+  );
 });
 
 for (const [name, delta] of [
@@ -236,7 +255,11 @@ test("finds the row group of a key from the column statistics", async () => {
   assert.deepEqual(groupsOfKey(h, "rgi_id", "RGI2000-v7.0-C-11-01323"), [1]);
   assert.deepEqual(groupsOfKey(h, "rgi_id", "RGI2000-v7.0-C-01-00001"), []);
   assert.deepEqual(groupsOfKey(h, "rgi_id", "RGI2000-v7.0-C-19-00001"), []);
-  assert.deepEqual(groupsOfKey(h, "no_such_column", "x"), h.groups.map((_, i) => i), "no statistics: any group may hold it");
+  assert.deepEqual(
+    groupsOfKey(h, "no_such_column", "x"),
+    h.groups.map((_, i) => i),
+    "no statistics: any group may hold it",
+  );
 });
 
 test("findRow reads only the groups whose statistics span the key", async () => {
@@ -251,7 +274,8 @@ test("findRow reads only the groups whose statistics span the key", async () => 
 
 test("findRow reads every group of a file without statistics", async () => {
   const handle = await open();
-  for (const group of handle.metadata.row_groups) for (const column of group.columns) delete column.meta_data.statistics;
+  for (const group of handle.metadata.row_groups)
+    for (const column of group.columns) delete column.meta_data.statistics;
   const ids = (await readColumns(handle, ["rgi_id"])).rgi_id;
   assert.equal(await findRow(handle, "rgi_id", "RGI2000-v7.0-G-17-04760"), ids.indexOf("RGI2000-v7.0-G-17-04760"));
   assert.equal(await findRow(handle, "rgi_id", "RGI2000-v7.0-G-19-00001"), null);

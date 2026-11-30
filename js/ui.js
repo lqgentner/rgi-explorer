@@ -54,8 +54,7 @@ export function h(tag, props = {}, ...children) {
     else if (key === "style") {
       if (typeof value !== "object") throw new TypeError("h() takes style as an object of CSSOM properties");
       Object.assign(node.style, value);
-    }
-    else if (key in node) node[key] = value;
+    } else if (key in node) node[key] = value;
     else node.setAttribute(key, value);
   }
   for (const child of children.flat()) {
@@ -66,14 +65,20 @@ export function h(tag, props = {}, ...children) {
 }
 
 /** `items` without the empty ones, with `separator` between them, for a node's children. */
-export const joined = (items, separator) => items.filter(Boolean).flatMap((item, i) => (i ? [separator, item] : [item]));
+export const joined = (items, separator) =>
+  items.filter(Boolean).flatMap((item, i) => (i ? [separator, item] : [item]));
 
 /* A link out of the explorer: the icon says it opens a new tab, and stays on the line of the link's last word. */
 export function externalLink(href, text) {
   const words = String(text);
   const cut = words.lastIndexOf(" ") + 1;
   const tail = h("span", { class: "nowrap" }, words.slice(cut), icon("external-link"));
-  return h("a", { class: "external", href, target: "_blank", rel: "noopener noreferrer", title: "Opens in a new tab" }, words.slice(0, cut), tail);
+  return h(
+    "a",
+    { class: "external", href, target: "_blank", rel: "noopener noreferrer", title: "Opens in a new tab" },
+    words.slice(0, cut),
+    tail,
+  );
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -109,7 +114,12 @@ export function icon(name) {
 export function closeButton({ className = "", label = "Close", tour } = {}) {
   return h(
     "button",
-    { type: "button", class: `icon-button ${className}`.trim(), "aria-label": label, dataset: tour ? { tour } : undefined },
+    {
+      type: "button",
+      class: `icon-button ${className}`.trim(),
+      "aria-label": label,
+      dataset: tour ? { tour } : undefined,
+    },
     icon("x"),
   );
 }
@@ -138,7 +148,17 @@ export function tablist(items, { prefix, label, controls, onPick }) {
   const tabs = Object.fromEntries(
     items.map((item) => [
       item.id,
-      h("button", { type: "button", class: "tab", role: "tab", id: `${prefix}-tab-${item.id}`, "aria-controls": controls(item.id) }, item.label),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "tab",
+          role: "tab",
+          id: `${prefix}-tab-${item.id}`,
+          "aria-controls": controls(item.id),
+        },
+        item.label,
+      ),
     ]),
   );
   node.append(...Object.values(tabs));
@@ -204,24 +224,27 @@ export function modal({ nodes, isOpen, show, hide, onToggle, onEscape, backdrop 
       if (refocus && back?.isConnected) /** @type {HTMLElement} */ (back).focus?.();
     },
   };
-  const escape = () => (onEscape ?? api.close)();
+  const onEscapeKey = () => (onEscape ?? api.close)();
   for (const node of nodes) {
     node.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !isOpen()) return;
       event.preventDefault();
-      escape();
+      onEscapeKey();
     });
     if (node.tagName !== "DIALOG") continue;
     /* The browser's own Escape closes a modal dialog without the bookkeeping. */
     node.addEventListener("cancel", (event) => {
       event.preventDefault();
-      escape();
+      onEscapeKey();
     });
     if (!backdrop) continue;
     /* The dialog's padding is the dialog too: only a point outside its box is the backdrop. */
     const outside = (/** @type {MouseEvent} */ event) => {
       const box = node.getBoundingClientRect();
-      return event.target === node && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+      return (
+        event.target === node &&
+        (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)
+      );
     };
     let pressedOutside = false;
     node.addEventListener("pointerdown", (event) => {
@@ -317,37 +340,49 @@ function scrollerOf(node) {
  */
 function passScroll(node, button, signal) {
   let drag = null;
-  node.addEventListener("wheel", (event) => {
-    const scroller = scrollerOf(button);
-    if (!scroller || event.ctrlKey) return;
-    event.preventDefault();
-    scroller.scrollBy({ top: event.deltaY * [1, 16, scroller.clientHeight][event.deltaMode] });
-  }, { passive: false, signal });
-  node.addEventListener("touchstart", (event) => {
-    const [{ clientX, clientY }] = event.touches;
-    drag = event.touches.length === 1 ? { x: clientX, y: clientY, axis: null, speed: dragSpeed() } : null;
-  }, { passive: true, signal });
-  window.addEventListener("touchmove", (event) => {
-    if (!drag || event.touches.length !== 1) return;
-    if (event.defaultPrevented || !event.cancelable) {
-      drag = null;
-      return;
-    }
-    const [{ clientX, clientY }] = event.touches;
-    if (!drag.axis) {
-      drag.axis = lockAxis(clientX - drag.x, clientY - drag.y);
-      if (!drag.axis) return;
-      drag.scroller = scrollerOf(button);
-      if (drag.axis !== "y" || !drag.scroller) {
+  node.addEventListener(
+    "wheel",
+    (event) => {
+      const scroller = scrollerOf(button);
+      if (!scroller || event.ctrlKey) return;
+      event.preventDefault();
+      scroller.scrollBy({ top: event.deltaY * [1, 16, scroller.clientHeight][event.deltaMode] });
+    },
+    { passive: false, signal },
+  );
+  node.addEventListener(
+    "touchstart",
+    (event) => {
+      const [{ clientX, clientY }] = event.touches;
+      drag = event.touches.length === 1 ? { x: clientX, y: clientY, axis: null, speed: dragSpeed() } : null;
+    },
+    { passive: true, signal },
+  );
+  window.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!drag || event.touches.length !== 1) return;
+      if (event.defaultPrevented || !event.cancelable) {
         drag = null;
         return;
       }
-    }
-    event.preventDefault();
-    drag.scroller.scrollTop += drag.y - clientY;
-    drag.y = clientY;
-    drag.speed.add(clientY, event.timeStamp);
-  }, { passive: false, signal });
+      const [{ clientX, clientY }] = event.touches;
+      if (!drag.axis) {
+        drag.axis = lockAxis(clientX - drag.x, clientY - drag.y);
+        if (!drag.axis) return;
+        drag.scroller = scrollerOf(button);
+        if (drag.axis !== "y" || !drag.scroller) {
+          drag = null;
+          return;
+        }
+      }
+      event.preventDefault();
+      drag.scroller.scrollTop += drag.y - clientY;
+      drag.y = clientY;
+      drag.speed.add(clientY, event.timeStamp);
+    },
+    { passive: false, signal },
+  );
   const end = (event) => {
     const { speed, scroller } = drag ?? {};
     drag = null;
@@ -385,7 +420,8 @@ export function popover(button, className, ...children) {
   node.popover = "auto";
   button.popoverTargetElement = node;
   if (ANCHORS) {
-    const name = `--popover-${(anchors += 1)}`;
+    anchors += 1;
+    const name = `--popover-${anchors}`;
     button.style.setProperty("anchor-name", name);
     node.style.setProperty("position-anchor", name);
   }

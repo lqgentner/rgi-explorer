@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { beforeEach, test } from "node:test";
 
-import { loadPage, load } from "./helpers/browser.js";
+import { load, loadPage } from "./helpers/browser.js";
 
 const page = await loadPage();
 const { window, document } = page;
@@ -41,7 +41,6 @@ test("with no side that fits, the first side is used and clamped inside the marg
   assert.equal(at.top, 768 - 8 - 120);
   assert.equal(at.left, 512 - 140);
 });
-
 
 /* Plain targets stand in for the page's; `panelKind` stands in for the app's state. */
 let panelKind = null;
@@ -142,8 +141,15 @@ test("an interaction turns Skip into a filled Next, which leads to Use this data
   assert.deepEqual(ringed(), [], "the card is done: its ring goes, and Next is the way on");
   button("Next").click();
   assert.equal(title(), "Use this data");
-  assert.equal(text(), "This map reads the cloud-native RGI catalog directly, with no download. Open Use this data to read it in Python, DuckDB or QGIS, or to cite it.");
-  assert.equal(popup().querySelector("p strong")?.textContent, "Use this data", "the control's name stands out in bold");
+  assert.equal(
+    text(),
+    "This map reads the cloud-native RGI catalog directly, with no download. Open Use this data to read it in Python, DuckDB or QGIS, or to cite it.",
+  );
+  assert.equal(
+    popup().querySelector("p strong")?.textContent,
+    "Use this data",
+    "the control's name stands out in bold",
+  );
   assert.ok(popup().textContent.includes("3 of 4"));
   assert.deepEqual(ringed(), ["use-data"]);
   assert.ok(button("Skip"));
@@ -191,7 +197,11 @@ test("opening Use this data on step 3 covers the tour, and closing it moves on t
   const node = popup();
   assert.ok(node.classList.contains("covering"));
   assert.equal(node.textContent.includes("Close to continue the tour"), true);
-  assert.equal(node.querySelectorAll("button").length, 0, "no X of its own: the reader closes Use this data, not the message");
+  assert.equal(
+    node.querySelectorAll("button").length,
+    0,
+    "no X of its own: the reader closes Use this data, not the message",
+  );
   assert.deepEqual(ringed(), ["usedata-close"], "the ring points at the close button to press");
   tour.cover("useData", false);
   assert.ok(!popup().classList.contains("covering"));
@@ -253,11 +263,21 @@ test("on the desktop Layers docks above the Layers control and the last card bes
   page.setPhone(false);
   assert.equal(popup().dataset.dock, "controls");
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(min-width: 641px\) \{\s*\.tour\[data-dock="controls"\] \{\s*top: auto;\s*left: auto;\s*bottom: calc\(var\(--status-h, 0px\) \+ 16px\);\s*right: calc\(16px \+ var\(--controls-w\) \+ 12px\);\s*\}/,
-    "its bottom on the same line as the controls', left of the compass's 54 px and the 12 px gap");
-  assert.match(css, /\.tour\[data-dock="layers"\] \{[^}]*left: 16px;[^}]*bottom: calc\(var\(--status-h, 0px\) \+ 16px \+ var\(--layers-h\) \+ 12px\);/,
-    "above the Layers control, whose card is 94 px tall, on the line it stands on");
-  assert.match(css, /body\.card-open \.tour\[data-dock="layers"\] \{\s*left: calc\(var\(--sidebar-w\) \+ 16px\);/, "with the card open the control moves right of it, and the step with it");
+  assert.match(
+    css,
+    /@media \(min-width: 641px\) \{\s*\.tour\[data-dock="controls"\] \{\s*top: auto;\s*left: auto;\s*bottom: calc\(var\(--status-h, 0px\) \+ 16px\);\s*right: calc\(16px \+ var\(--controls-w\) \+ 12px\);\s*\}/,
+    "its bottom on the same line as the controls', left of the compass's 54 px and the 12 px gap",
+  );
+  assert.match(
+    css,
+    /\.tour\[data-dock="layers"\] \{[^}]*left: 16px;[^}]*bottom: calc\(var\(--status-h, 0px\) \+ 16px \+ var\(--layers-h\) \+ 12px\);/,
+    "above the Layers control, whose card is 94 px tall, on the line it stands on",
+  );
+  assert.match(
+    css,
+    /body\.card-open \.tour\[data-dock="layers"\] \{\s*left: calc\(var\(--sidebar-w\) \+ 16px\);/,
+    "with the card open the control moves right of it, and the step with it",
+  );
 });
 test("a layers change before step 4 does not move the tour", () => {
   toCard();
@@ -334,7 +354,11 @@ test("Take me to a glacier shows it is busy, and goes away when there is no glac
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(button("Take me to a glacier"), undefined);
   assert.equal(button("Opening…"), undefined);
-  assert.equal(popup().querySelectorAll(".tour-actions button").length, 0, "only the X is left; a glacier the reader opens still moves on");
+  assert.equal(
+    popup().querySelectorAll(".tour-actions button").length,
+    0,
+    "only the X is left; a glacier the reader opens still moves on",
+  );
   assert.equal(title(), "Find a glacier");
   toCard();
   assert.equal(title(), "The glacier card");
@@ -342,8 +366,15 @@ test("Take me to a glacier shows it is busy, and goes away when there is no glac
 
 test("the tour and the welcome hide under the phone's full-screen search", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /body:has\(#search\.fullscreen\) \.tour,\s*body:has\(#search\.fullscreen\) \.welcome \{\s*visibility: hidden;/);
-  assert.doesNotMatch(css, /layers-pane:not\(\[hidden\]\)\) \.tour/, "the layers pane is covered like Use this data: the tour asks to close it");
+  assert.match(
+    css,
+    /body:has\(#search\.fullscreen\) \.tour,\s*body:has\(#search\.fullscreen\) \.welcome \{\s*visibility: hidden;/,
+  );
+  assert.doesNotMatch(
+    css,
+    /layers-pane:not\(\[hidden\]\)\) \.tour/,
+    "the layers pane is covered like Use this data: the tour asks to close it",
+  );
 });
 
 test("the phone's layers pane covers the tour, rings its close button, and closing it finishes the step", () => {
@@ -353,7 +384,11 @@ test("the phone's layers pane covers the tour, rings its close button, and closi
   assert.equal(popup().textContent.includes("Close to continue the tour"), true);
   assert.deepEqual(ringed(), ["layers-close"]);
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /\.tour\.covering\[data-cover="layers"\] \{\s*top: auto;\s*bottom: calc\(var\(--tour-above, 340px\) \+ 12px\);/, "12 px above the pane");
+  assert.match(
+    css,
+    /\.tour\.covering\[data-cover="layers"\] \{\s*top: auto;\s*bottom: calc\(var\(--tour-above, 340px\) \+ 12px\);/,
+    "12 px above the pane",
+  );
   tour.cover("layers", false);
   assert.equal(title(), "You're all set.", "opening the pane is enough: closing it untouched moves on too");
   tour.cover("layers", true);
@@ -385,7 +420,11 @@ test("on the phone search, Layers and the last card sit at the top; the card ste
   targets.useData.getBoundingClientRect = () => rect(16, 390, 150, 426);
   button("Skip").click();
   assert.equal(popup().dataset.dock, "button", "Use this data rides with its button");
-  assert.equal(popup().style.getPropertyValue("--tour-below"), `${426 - 300 + 8}px`, "the button's bottom, from the sheet's top, plus the gap");
+  assert.equal(
+    popup().style.getPropertyValue("--tour-below"),
+    `${426 - 300 + 8}px`,
+    "the button's bottom, from the sheet's top, plus the gap",
+  );
   tour.cover("useData", true);
   assert.equal(popup().dataset.dock, undefined, "the cover message has its own place");
   tour.cover("useData", false);
@@ -393,18 +432,38 @@ test("on the phone search, Layers and the last card sit at the top; the card ste
   page.setPhone(false);
   assert.equal(popup().dataset.dock, "layers", "the desktop docks Layers above its control");
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.tour \{\s*top: calc\(12px \+ var\(--search-h\) \+ 12px\);\s*left: 12px;\s*right: 64px;\s*width: auto;/);
-  assert.match(css, /\.tour\[data-dock="button"\] \{[^}]*translate: 0 max\(calc\(12px \+ var\(--search-h\) \+ 12px\), calc\(100dvh - var\(--sheet-visible, 160px\) - 12px - 100%\)\);/,
-    "it rides 12 px above the sheet's edge, as the credits do, from the same variable the sheet moves by");
-  assert.match(css, /body:has\(#sheet\.dragging\) \.tour\[data-dock\] \{\s*transition: none;/, "a drag moves it frame by frame, as it moves the sheet");
-  assert.match(css, /\.tour\[data-dock="sheet"\],\s*\.tour\[data-dock="button"\] \{/, "at compact the button step rides above the sheet's edge like the card step");
-  assert.match(css, /#sheet:not\(\[data-level="compact"\]\) ~ \.tour\[data-dock="button"\] \{\s*translate: 0 calc\(100dvh - var\(--sheet-visible, 160px\) \+ var\(--tour-below, 140px\)\);/,
-    "with the sheet raised it sits under the button, so the button stays in view");
+  assert.match(
+    css,
+    /@media \(max-width: 640px\) \{\s*\.tour \{\s*top: calc\(12px \+ var\(--search-h\) \+ 12px\);\s*left: 12px;\s*right: 64px;\s*width: auto;/,
+  );
+  assert.match(
+    css,
+    /\.tour\[data-dock="button"\] \{[^}]*translate: 0 max\(calc\(12px \+ var\(--search-h\) \+ 12px\), calc\(100dvh - var\(--sheet-visible, 160px\) - 12px - 100%\)\);/,
+    "it rides 12 px above the sheet's edge, as the credits do, from the same variable the sheet moves by",
+  );
+  assert.match(
+    css,
+    /body:has\(#sheet\.dragging\) \.tour\[data-dock\] \{\s*transition: none;/,
+    "a drag moves it frame by frame, as it moves the sheet",
+  );
+  assert.match(
+    css,
+    /\.tour\[data-dock="sheet"\],\s*\.tour\[data-dock="button"\] \{/,
+    "at compact the button step rides above the sheet's edge like the card step",
+  );
+  assert.match(
+    css,
+    /#sheet:not\(\[data-level="compact"\]\) ~ \.tour\[data-dock="button"\] \{\s*translate: 0 calc\(100dvh - var\(--sheet-visible, 160px\) \+ var\(--tour-below, 140px\)\);/,
+    "with the sheet raised it sits under the button, so the button stays in view",
+  );
 });
 
 test("on the phone the welcome sits at the top under the search, clear of the round buttons", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.welcome \{\s*top: calc\(12px \+ var\(--search-h\) \+ 12px\);\s*bottom: auto;\s*left: 12px;\s*right: 64px;\s*width: auto;/);
+  assert.match(
+    css,
+    /@media \(max-width: 640px\) \{\s*\.welcome \{\s*top: calc\(12px \+ var\(--search-h\) \+ 12px\);\s*bottom: auto;\s*left: 12px;\s*right: 64px;\s*width: auto;/,
+  );
 });
 
 test("the text runs to the card's padding; only the heading keeps clear of the X", () => {
@@ -412,15 +471,30 @@ test("the text runs to the card's padding; only the heading keeps clear of the X
   for (const selector of ["welcome", "tour"]) {
     const rule = new RegExp(`\\n\\.${selector} \\{[^}]*\\}`).exec(css)?.[0] ?? "";
     assert.match(rule, /padding: 12px;/, `.${selector} padding`);
-    assert.match(css, new RegExp(`\\.${selector} h2 \\{[^}]*padding: \\d+px 36px 0 8px;`), `.${selector} h2 clears the X, inset 8 px more than the buttons`);
-    assert.match(css, new RegExp(`\\.${selector} p \\{[^}]*padding: 0 8px;`), `.${selector} text inset 8 px more than the buttons`);
+    assert.match(
+      css,
+      new RegExp(`\\.${selector} h2 \\{[^}]*padding: \\d+px 36px 0 8px;`),
+      `.${selector} h2 clears the X, inset 8 px more than the buttons`,
+    );
+    assert.match(
+      css,
+      new RegExp(`\\.${selector} p \\{[^}]*padding: 0 8px;`),
+      `.${selector} text inset 8 px more than the buttons`,
+    );
   }
-  assert.match(css, /\.welcome-actions \{[^}]*justify-content: flex-end;[^}]*margin-top: 8px;/, "Take the tour on the right");
+  assert.match(
+    css,
+    /\.welcome-actions \{[^}]*justify-content: flex-end;[^}]*margin-top: 8px;/,
+    "Take the tour on the right",
+  );
 });
 
 test("the ring on a focused search input survives the search's own focus style", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /#search input\.tour-target,\s*#search input\.tour-target:focus \{\s*outline: 3px solid var\(--ring\);/);
+  assert.match(
+    css,
+    /#search input\.tour-target,\s*#search input\.tour-target:focus \{\s*outline: 3px solid var\(--ring\);/,
+  );
 });
 
 test("the tour rings each part in the brighter blue", () => {
@@ -432,11 +506,18 @@ test("the tour rings each part in the brighter blue", () => {
 
 test("on the desktop the card's ring is a frame above the photo and the sticky tabs, fixed while the card scrolls", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  const desktop = /\n@media \(min-width: 641px\) \{\n  #card\.tour-target \{\s*outline: none;\s*\}\n\n  #card\.tour-target::after \{([^}]*)\}/.exec(css);
+  const desktop =
+    /\n@media \(min-width: 641px\) \{\n  #card\.tour-target \{\s*outline: none;\s*\}\n\n  #card\.tour-target::after \{([^}]*)\}/.exec(
+      css,
+    );
   assert.ok(desktop, "the outline, which the card's positioned children paint over, gives way to a pseudo-element");
   const frame = desktop[1];
   assert.match(frame, /content: "";/);
-  assert.match(frame, /position: fixed;/, "fixed: the open card has no translate, so it holds still as the card scrolls");
+  assert.match(
+    frame,
+    /position: fixed;/,
+    "fixed: the open card has no translate, so it holds still as the card scrolls",
+  );
   assert.match(frame, /inset: 0 auto 0 0;/);
   assert.match(frame, /width: var\(--sidebar-w\);/, "the white sheet, its scrollbar gutter included");
   assert.match(frame, /z-index: 10;/, "above the photo and the sticky tabs");

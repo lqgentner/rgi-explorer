@@ -39,9 +39,7 @@ export class FakeMap {
     created.push(this);
     this.options = options;
     this.rendered = [];
-    this.sources = new Map(
-      Object.entries(options.style?.sources ?? {}).map(([id, spec]) => [id, this.#source(spec)]),
-    );
+    this.sources = new Map(Object.entries(options.style?.sources ?? {}).map(([id, spec]) => [id, this.#source(spec)]));
     /* As MapLibre: the style loads first, then `load` once the first view's tiles have. */
     queueMicrotask(() => {
       this.fire("style.load");
@@ -170,14 +168,20 @@ export class FakeMap {
 
   /** Screen pixels of a [lng, lat]. The fake's screen is the lon/lat plane, laid out by `screen`. */
   project([lng, lat]) {
-    const { origin: [lng0, lat0], scale } = this.screen;
+    const {
+      origin: [lng0, lat0],
+      scale,
+    } = this.screen;
     return { x: (lng - lng0) * scale, y: (lat - lat0) * scale };
   }
 
   /** The place at a screen point, the inverse of project(). */
   unproject(point) {
     const [x, y] = Array.isArray(point) ? point : [point.x, point.y];
-    const { origin: [lng0, lat0], scale } = this.screen;
+    const {
+      origin: [lng0, lat0],
+      scale,
+    } = this.screen;
     return { lng: lng0 + x / scale, lat: lat0 + y / scale };
   }
 
@@ -202,14 +206,16 @@ export class FakeMap {
   setLayoutProperty(id, key, value) {
     const layer = this.layers.get(id);
     if (!layer) throw new Error(`setLayoutProperty on missing layer '${id}'`);
-    (layer.layout ??= {})[key] = value;
+    layer.layout ??= {};
+    layer.layout[key] = value;
     this.calls.push(`layout ${id} ${key}`);
   }
 
   setPaintProperty(id, key, value) {
     const layer = this.layers.get(id);
     if (!layer) throw new Error(`setPaintProperty on missing layer '${id}'`);
-    (layer.paint ??= {})[key] = value;
+    layer.paint ??= {};
+    layer.paint[key] = value;
     this.calls.push(`paint ${id} ${key}`);
   }
 
@@ -334,7 +340,8 @@ export class FakeMap {
   }
 
   on(event, fn) {
-    (this.handlers[event] ??= []).push(fn);
+    this.handlers[event] ??= [];
+    this.handlers[event].push(fn);
   }
 
   off(event, fn) {
@@ -384,7 +391,8 @@ export class FakeMap {
 
   /** MapLibre's controls, in the order added. The page adds only the geolocate control. */
   addControl(control) {
-    (this.controls ??= []).push(control);
+    this.controls ??= [];
+    this.controls.push(control);
     control.onAdd(this);
     return this;
   }
@@ -417,7 +425,8 @@ export class FakeGeolocateControl {
   }
 
   on(event, fn) {
-    (this.handlers[event] ??= []).push(fn);
+    this.handlers[event] ??= [];
+    this.handlers[event].push(fn);
     return this;
   }
 
@@ -463,7 +472,7 @@ export async function loadPage({ url = PAGE_URL, fetch, phone = false } = {}) {
       addEventListener(type, fn) {
         if (type === "change") listeners.add(fn);
       },
-      removeEventListener(type, fn) {
+      removeEventListener(_type, fn) {
         listeners.delete(fn);
       },
       listeners,
@@ -518,8 +527,7 @@ export async function loadPage({ url = PAGE_URL, fetch, phone = false } = {}) {
   };
   globalThis.hyparquet = {};
 
-  globalThis.fetch =
-    fetch ?? (async () => ({ ok: false, status: 404, json: async () => ({}) }));
+  globalThis.fetch = fetch ?? (async () => ({ ok: false, status: 404, json: async () => ({}) }));
 
   return {
     window,

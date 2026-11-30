@@ -14,7 +14,13 @@ const index = buildGlacierIndex(
   new Map([["11", "Central Europe"]]),
 );
 const regions = [
-  { level: 1, o1region: "11", o2region: "11-00", full_name: "Central Europe", bbox: { xmin: 1, ymin: 2, xmax: 3, ymax: 4 } },
+  {
+    level: 1,
+    o1region: "11",
+    o2region: "11-00",
+    full_name: "Central Europe",
+    bbox: { xmin: 1, ymin: 2, xmax: 3, ymax: 4 },
+  },
 ];
 
 const flush = async () => {
@@ -24,10 +30,12 @@ const feature = (name) => ({
   properties: { name, osm_value: "peak", country: "Switzerland" },
   geometry: { coordinates: [7, 46] },
 });
-const photonOk = (...names) => async () => ({
-  ok: true,
-  json: async () => ({ features: names.map(feature) }),
-});
+const photonOk =
+  (...names) =>
+  async () => ({
+    ok: true,
+    json: async () => ({ features: names.map(feature) }),
+  });
 
 function setup({ fetch = photonOk(), loadGlacierIndex = async () => index } = {}) {
   mock.timers.enable({ apis: ["setTimeout"] });
@@ -51,8 +59,7 @@ function setup({ fetch = photonOk(), loadGlacierIndex = async () => index } = {}
     input.value = value;
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
   };
-  const key = (name) =>
-    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true }));
+  const key = (name) => input.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true }));
   const rows = () => [...root.querySelectorAll('[role="option"]')];
   return { root, input, picks, loads, type, key, rows, api };
 }
@@ -72,16 +79,30 @@ test("the search bar and its results share one card, with a hidden search icon a
   const glyph = root.querySelector("svg.search-icon");
   assert.ok(glyph.querySelector("use").getAttribute("href").endsWith("#search"));
   assert.equal(glyph.getAttribute("aria-hidden"), "true");
-  assert.ok(glyph.compareDocumentPosition(input) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the icon sits before the input");
+  assert.ok(
+    glyph.compareDocumentPosition(input) & window.Node.DOCUMENT_POSITION_FOLLOWING,
+    "the icon sits before the input",
+  );
 
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  const rule = (selector) => new RegExp(`(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[2] ?? "";
+  const rule = (selector) =>
+    new RegExp(`(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[2] ?? "";
   const card = rule("#search");
-  for (const declaration of [/border-radius:\s*24px/, /background:\s*var\(--surface\)/, /box-shadow:\s*var\(--shadow\)/]) {
+  for (const declaration of [
+    /border-radius:\s*24px/,
+    /background:\s*var\(--surface\)/,
+    /box-shadow:\s*var\(--shadow\)/,
+  ]) {
     assert.match(card, declaration);
   }
   const pill = rule("#search input");
-  for (const declaration of [/width:\s*100%/, /height:\s*var\(--search-h\)/, /border:\s*0/, /padding:\s*0 48px/, /background:\s*none/]) {
+  for (const declaration of [
+    /width:\s*100%/,
+    /height:\s*var\(--search-h\)/,
+    /border:\s*0/,
+    /padding:\s*0 48px/,
+    /background:\s*none/,
+  ]) {
     assert.match(pill, declaration);
   }
   assert.match(css, /--search-h:\s*48px/, "the pill is 48px high");
@@ -108,7 +129,10 @@ test("local hits show at once and Photon adds places after 250 ms", async () => 
   const { type, rows } = setup({ fetch: photonOk("Aletsch Arena") });
   type("aletsch");
   await flush();
-  assert.deepEqual(rows().map((r) => r.querySelector(".title").textContent), ["Aletsch"]);
+  assert.deepEqual(
+    rows().map((r) => r.querySelector(".title").textContent),
+    ["Aletsch"],
+  );
   mock.timers.tick(249);
   await flush();
   assert.equal(rows().length, 1);
@@ -125,7 +149,12 @@ test("local hits show at once and Photon adds places after 250 ms", async () => 
 
 test("a query under 2 characters shows nothing and calls no Photon", async () => {
   let calls = 0;
-  const { type, rows } = setup({ fetch: async () => { calls += 1; return { ok: true, json: async () => ({ features: [] }) }; } });
+  const { type, rows } = setup({
+    fetch: async () => {
+      calls += 1;
+      return { ok: true, json: async () => ({ features: [] }) };
+    },
+  });
   type(" a ");
   mock.timers.tick(500);
   await flush();
@@ -153,14 +182,16 @@ test("Photon failing still shows glacier hits, with no error text", async () => 
   type("aletsch");
   mock.timers.tick(250);
   await flush();
-  assert.deepEqual(rows().map((r) => r.querySelector(".title").textContent), ["Aletsch"]);
+  assert.deepEqual(
+    rows().map((r) => r.querySelector(".title").textContent),
+    ["Aletsch"],
+  );
   assert.doesNotMatch(root.textContent, /error|fail|network/i);
 });
 
 test("a slow older Photon response never replaces newer results", async () => {
   const pending = [];
-  const fetch = (url, { signal }) =>
-    new Promise((resolve) => pending.push({ resolve, signal, url }));
+  const fetch = (url, { signal }) => new Promise((resolve) => pending.push({ resolve, signal, url }));
   const { type, rows } = setup({ fetch });
   type("zerm");
   mock.timers.tick(250);
@@ -170,13 +201,15 @@ test("a slow older Photon response never replaces newer results", async () => {
   await flush();
   assert.equal(pending.length, 2);
   assert.equal(pending[0].signal.aborted, true);
-  const answer = (entry, name) =>
-    entry.resolve({ ok: true, json: async () => ({ features: [feature(name)] }) });
+  const answer = (entry, name) => entry.resolve({ ok: true, json: async () => ({ features: [feature(name)] }) });
   answer(pending[1], "Zermatt");
   await flush();
   answer(pending[0], "Zermatt Old");
   await flush();
-  assert.deepEqual(rows().map((r) => r.querySelector(".title").textContent), ["Zermatt"]);
+  assert.deepEqual(
+    rows().map((r) => r.querySelector(".title").textContent),
+    ["Zermatt"],
+  );
 });
 
 test("arrow keys move the active row and Enter picks it", async () => {
@@ -223,7 +256,12 @@ test("Escape clears the input and closes the list", async () => {
 
 test("clear empties the input, closes the list and drops the pending Photon request", async () => {
   const calls = [];
-  const { input, type, rows, api } = setup({ fetch: async (url) => (calls.push(url), photonOk("Aletschhorn")()) });
+  const { input, type, rows, api } = setup({
+    fetch: async (url) => {
+      calls.push(url);
+      return photonOk("Aletschhorn")();
+    },
+  });
   type("aletsch");
   await flush();
   assert.ok(rows().length > 0);
@@ -262,9 +300,7 @@ test("focus moving to a row keeps the list open", async () => {
   const { root, input, type, rows } = setup();
   type("aletsch");
   await flush();
-  input.dispatchEvent(
-    new window.FocusEvent("focusout", { bubbles: true, relatedTarget: rows()[0] }),
-  );
+  input.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true, relatedTarget: rows()[0] }));
   assert.equal(root.querySelector('[role="listbox"]').hidden, false);
 });
 
@@ -293,7 +329,12 @@ test("setClosable shows a Close button that calls its function, and null hides i
   document.body.replaceChildren();
   const root = document.createElement("div");
   document.body.append(root);
-  const search = mountSearch(root, { onPick() {}, loadGlacierIndex: async () => index, regions, view: () => ({ lat: 0, lon: 0, zoom: 1 }) });
+  const search = mountSearch(root, {
+    onPick() {},
+    loadGlacierIndex: async () => index,
+    regions,
+    view: () => ({ lat: 0, lon: 0, zoom: 1 }),
+  });
   const close = root.querySelector('button[aria-label="Close"]');
   assert.ok(close, "the button is in the search bar");
   assert.equal(close.hidden, true, "hidden while nothing can close");

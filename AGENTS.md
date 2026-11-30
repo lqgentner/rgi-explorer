@@ -15,12 +15,20 @@ npm run serve   # http://localhost:8000/
 npm test        # node --test: every tests/*.test.js
 npm run smoke   # SMOKE=1 node --test tests/smoke.test.js
 npm run typecheck  # tsc --checkJs over js/, scripts/ and sw.js (not tests/ yet)
+npm run lint       # biome check: formatting, lint and import order
+npm run format     # biome check --write: applies the formatting and safe fixes
 ```
 
 Run `node --test tests/<file>.test.js` for a focused run. There is no
 compilation or bundling, and no Python: the parquet fixtures in
 `tests/fixtures/parquet/` are committed, and `scripts/make_fixture_parquet.py`
 regenerates them with `uv run` only when they change.
+
+Biome formats and lints the JavaScript, CSS and JSON, as `biome.jsonc` sets
+out. It neither formats `index.html` nor sorts its imports, since a change to
+an inline script breaks its CSP hash, and it skips the fixtures and the
+generated `js/previews.js`. Give each `biome-ignore` comment its reason. CI
+runs `biome ci`.
 
 ## Libraries
 

@@ -170,7 +170,13 @@ function build() {
   document.body.append(dialog);
   const node = dialog;
   /* Escape, the ✕ and a click on the backdrop close it, and focus goes back to the Privacy link. */
-  surface = modal({ nodes: [node], isOpen: () => isDialogOpen(node), show: () => openDialog(node), hide: () => closeDialog(node), backdrop: true });
+  surface = modal({
+    nodes: [node],
+    isOpen: () => isDialogOpen(node),
+    show: () => openDialog(node),
+    hide: () => closeDialog(node),
+    backdrop: true,
+  });
   close.addEventListener("click", () => surface?.close());
 }
 

@@ -58,7 +58,11 @@ test("on the phone the card step asks to swipe up, raising the sheet counts, and
   assert.deepEqual(ringed(), [useData]);
   click(useData);
   assert.ok($(".tour").classList.contains("covering"));
-  assert.deepEqual(ringed(), [$(".usedata-pane:not([hidden]) .usedata-close")], "the ring points at the pane's close button");
+  assert.deepEqual(
+    ringed(),
+    [$(".usedata-pane:not([hidden]) .usedata-close")],
+    "the ring points at the pane's close button",
+  );
   click($(".usedata-pane:not([hidden]) .usedata-close"));
   assert.equal(title(), "Layers");
   assert.equal($("#sheet").dataset.level, "compact", "the sheet lowers so the Layers button shows");
@@ -73,8 +77,16 @@ test("on the phone the card step asks to swipe up, raising the sheet counts, and
   click($("#layers .layers-open"));
   assert.ok($(".tour").classList.contains("covering"));
   assert.ok($(".tour").textContent.includes("Close to continue the tour"));
-  assert.deepEqual(ringed(), [$('.layers-pane button[aria-label="Close"]')], "the ring points at the pane's close button");
-  assert.notEqual($(".tour").style.getPropertyValue("--tour-above"), "", "the message is placed from the pane's height");
+  assert.deepEqual(
+    ringed(),
+    [$('.layers-pane button[aria-label="Close"]')],
+    "the ring points at the pane's close button",
+  );
+  assert.notEqual(
+    $(".tour").style.getPropertyValue("--tour-above"),
+    "",
+    "the message is placed from the pane's height",
+  );
   click([...document.querySelectorAll(".layers-pane .base-tile")].find((b) => b.textContent.includes("Imagery")));
   assert.ok($(".tour").classList.contains("covering"), "still covered until the pane closes");
   click($('.layers-pane button[aria-label="Close"]'));
@@ -105,8 +117,13 @@ test("a search pick opens the sheet to the middle, which is not the reader's use
   const input = $("#search input");
   input.value = "aletsch";
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  click(await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === "Grosser Aletsch Gletscher")));
+  click(
+    await waitFor(() =>
+      [...document.querySelectorAll("#search li")].find(
+        (li) => li.querySelector(".title").textContent === "Grosser Aletsch Gletscher",
+      ),
+    ),
+  );
   await waitFor(() => title() === "The glacier card");
   assert.equal($("#sheet").dataset.level, "middle");
   await settle();

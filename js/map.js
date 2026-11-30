@@ -14,7 +14,7 @@ import {
   TIMEOUT_MS,
 } from "./config.js";
 import { IMAGERY_PROTOCOL, IMAGERY_TILES, imageryTile } from "./imagery.js";
-import { BASE_PAINT, PALETTE, rgiStyle, TOGGLES } from "./styles.js";
+import { BASE_PAINT, rgiStyle, TOGGLES } from "./styles.js";
 import { PREVIEW_SPAN } from "./viewpreview.js";
 
 /** @typedef {import("maplibre-gl").ExpressionSpecification} ExpressionSpecification */
@@ -118,9 +118,9 @@ export function invertLightness(value, lift = false) {
     h /= 6;
   }
   const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-  const [r2, g2, b2] = (lift ? hslToRgb(h, Math.min(1, s * 1.5), Math.max(LIFT_MIN, 1 - l / 2)) : hslToRgb(h, s, 1 - l)).map((c) =>
-    Math.round(c * 255),
-  );
+  const [r2, g2, b2] = (
+    lift ? hslToRgb(h, Math.min(1, s * 1.5), Math.max(LIFT_MIN, 1 - l / 2)) : hslToRgb(h, s, 1 - l)
+  ).map((c) => Math.round(c * 255));
   return `rgba(${r2}, ${g2}, ${b2}, ${Math.round(a * 1000) / 1000})`;
 }
 
@@ -346,7 +346,10 @@ function splitLiberty(liberty) {
   const firstBorder = base.findIndex((layer) => layer["source-layer"] === "boundary");
   const cut = firstBorder !== -1 && firstBorder <= lastFlat ? firstBorder : lastFlat + 1;
   const covered = base
-    .filter((layer, index) => (index < cut || !isSymbol(layer)) && layer.type !== "background" && layer.layout?.visibility !== "none")
+    .filter(
+      (layer, index) =>
+        (index < cut || !isSymbol(layer)) && layer.type !== "background" && layer.layout?.visibility !== "none",
+    )
     .map((layer) => layer.id);
   const background = base.find((layer) => layer.type === "background");
   return { base, cut, covered, background };
@@ -544,7 +547,11 @@ function buildStyle(liberty, rgi, state) {
       ...base.slice(cut),
       ...rgiLayers.filter(isSymbol),
       ...selection,
-    ].map((layer) => (state.base === "imagery" && labels.has(layer.id) ? { ...layer, paint: { ...layer.paint, ...labelPaint(labels.get(layer.id), "imagery") } } : layer)),
+    ].map((layer) =>
+      state.base === "imagery" && labels.has(layer.id)
+        ? { ...layer, paint: { ...layer.paint, ...labelPaint(labels.get(layer.id), "imagery") } }
+        : layer,
+    ),
   };
 }
 
@@ -654,7 +661,9 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   const rgi = rgiStyle(catalog.collections.glaciers.pmtilesUrl);
   const labels = labelColors(liberty, rgi);
   /** The plain glacier names' filter, which the selection's name follows. */
-  const NAME_LINES = /** @type {ExpressionSpecification} */ (rgi.layers.find((layer) => layer.id === "glacier-labels")?.filter ?? true);
+  const NAME_LINES = /** @type {ExpressionSpecification} */ (
+    rgi.layers.find((layer) => layer.id === "glacier-labels")?.filter ?? true
+  );
 
   registerProtocol(catalog.collections.glaciers.pmtilesUrl);
   const { maplibregl } = globalThis;
@@ -704,8 +713,22 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   const rgiToggles = rgi.layers.map((layer) => [layer.id, toggleOf(layer)]).filter(([, n]) => n);
   /** @type {(id: string) => ExpressionSpecification} */
   const idFilter = (id) => ["==", ["get", "rgi_id"], id];
-  const SELECTION = ["selection-dim", "selection-fill", "selection-under", "selection-outline", "selection-dot", "selection-label"];
-  const COMPLEX = ["complex-fill", "complex-members", "complex-labels", "complex-under", "complex-outline", "complex-dot"];
+  const SELECTION = [
+    "selection-dim",
+    "selection-fill",
+    "selection-under",
+    "selection-outline",
+    "selection-dot",
+    "selection-label",
+  ];
+  const COMPLEX = [
+    "complex-fill",
+    "complex-members",
+    "complex-labels",
+    "complex-under",
+    "complex-outline",
+    "complex-dot",
+  ];
   const show = (id, on) => map.setLayoutProperty(id, "visibility", visibility(on));
   /* The toggles that are on, and the glaciers whose centerlines the selection draws again. */
   const toggles = new Set(state.layers);
@@ -792,7 +815,10 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       }
       const paint = BASE_PAINT[base];
       /* A selection's centerlines and a complex's member outlines copy the plain layers' paint. */
-      const copies = [["complex-members", "glaciers-outline"], ...SELECTION_OVERLAYS.map((id) => [`selection-${id}`, id])];
+      const copies = [
+        ["complex-members", "glaciers-outline"],
+        ...SELECTION_OVERLAYS.map((id) => [`selection-${id}`, id]),
+      ];
       for (const [id, plain] of [...Object.keys(paint).map((id) => [id, id]), ...copies]) {
         for (const [key, value] of Object.entries(paint[plain] ?? {})) {
           map.setPaintProperty(id, /** @type {Parameters<typeof map.setPaintProperty>[1]} */ (key), value);
@@ -865,7 +891,10 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
      */
     selectPoint(id, row) {
       const { cenlon, cenlat, bbox } = row ?? {};
-      const known = [cenlon, cenlat].every(Number.isFinite) && bbox && ["xmin", "ymin", "xmax", "ymax"].every((key) => Number.isFinite(bbox[key]));
+      const known =
+        [cenlon, cenlat].every(Number.isFinite) &&
+        bbox &&
+        ["xmin", "ymin", "xmax", "ymax"].every((key) => Number.isFinite(bbox[key]));
       setPoint(
         id,
         known
@@ -943,7 +972,8 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       const canvas = map.getCanvas();
       const point = map.project(lonLat);
       const { x, y } = point;
-      if (!(x >= left && x <= canvas.clientWidth - right && y >= top && y <= canvas.clientHeight - bottom)) return false;
+      if (!(x >= left && x <= canvas.clientWidth - right && y >= top && y <= canvas.clientHeight - bottom))
+        return false;
       return nearSide(lonLat, point);
     },
 

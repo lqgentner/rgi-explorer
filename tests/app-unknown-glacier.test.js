@@ -22,7 +22,9 @@ test("?glacier= with an unknown ID opens no card and cleans the URL", async () =
   console.error = (...args) => errors.push(args);
   try {
     await load("js/app.js");
-    await waitFor(() => log.some(({ url }) => url.endsWith("rgi7.0-glaciers.parquet")) && window.location.search === "");
+    await waitFor(
+      () => log.some(({ url }) => url.endsWith("rgi7.0-glaciers.parquet")) && window.location.search === "",
+    );
     await settle(20);
   } finally {
     console.error = original;

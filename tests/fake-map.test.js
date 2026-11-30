@@ -55,7 +55,13 @@ test("fitBounds and jumpTo are recorded and fire moveend", () => {
   const map = new FakeMap();
   let moves = 0;
   map.on("moveend", () => moves++);
-  map.fitBounds([[0, 0], [1, 1]], { padding: 10 });
+  map.fitBounds(
+    [
+      [0, 0],
+      [1, 1],
+    ],
+    { padding: 10 },
+  );
   map.jumpTo({ center: [5, 6], zoom: 3 });
   assert.equal(moves, 2);
   assert.deepEqual(map.getCenter(), { lng: 5, lat: 6 });
@@ -81,13 +87,26 @@ test("a staged screen draws the lon/lat plane at its scale from its origin", () 
   map.rendered = [{ layer: { id: "dots" }, geometry: { type: "Point", coordinates: [8.5, 46.25] }, properties: {} }];
   map.addSource("s", source);
   map.addLayer({ id: "dots", type: "circle", source: "s" });
-  assert.equal(map.queryRenderedFeatures([500, 250], { layers: ["dots"] }).length, 1, "rendered dots follow the screen");
+  assert.equal(
+    map.queryRenderedFeatures([500, 250], { layers: ["dots"] }).length,
+    1,
+    "rendered dots follow the screen",
+  );
 });
 
 test("a style with a duplicate layer or a missing source throws at construction", () => {
   const sources = { a: source };
   assert.throws(
-    () => new FakeMap({ style: { sources, layers: [{ id: "x", type: "line", source: "a" }, { id: "x", type: "line", source: "a" }] } }),
+    () =>
+      new FakeMap({
+        style: {
+          sources,
+          layers: [
+            { id: "x", type: "line", source: "a" },
+            { id: "x", type: "line", source: "a" },
+          ],
+        },
+      }),
     /added twice/,
   );
   assert.throws(
@@ -133,10 +152,19 @@ test("easeTo fires page events without an originalEvent, and gesture fires them 
     map.on(name, (e) => seen.push([name, Boolean(e.originalEvent)]));
   }
   map.easeTo({ pitch: 60 });
-  assert.deepEqual(seen, [["move", false], ["pitchend", false], ["moveend", false]]);
+  assert.deepEqual(seen, [
+    ["move", false],
+    ["pitchend", false],
+    ["moveend", false],
+  ]);
   seen.length = 0;
   map.gesture({ bearing: 40, pitch: 30 });
-  assert.deepEqual(seen, [["move", true], ["pitchend", true], ["rotateend", true], ["moveend", false]]);
+  assert.deepEqual(seen, [
+    ["move", true],
+    ["pitchend", true],
+    ["rotateend", true],
+    ["moveend", false],
+  ]);
   assert.equal(map.getBearing(), 40);
   assert.equal(map.getPitch(), 30);
   assert.equal(map.calls.at(-1), 'gesture {"bearing":40,"pitch":30}');

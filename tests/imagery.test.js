@@ -28,14 +28,19 @@ function esri(deepest, { tilemapFails = 0, tilemap = (json) => json } = {}) {
       }
       const [z, top, left, height, width] = map.slice(1).map(Number);
       const data = [];
-      for (let row = 0; row < height; row++) for (let col = 0; col < width; col++) data.push(has(z, left + col, top + row) ? 1 : 0);
-      return { ok: true, status: 200, json: async () => tilemap({ data, location: { left, top, width, height }, valid: true }) };
+      for (let row = 0; row < height; row++)
+        for (let col = 0; col < width; col++) data.push(has(z, left + col, top + row) ? 1 : 0);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => tilemap({ data, location: { left, top, width, height }, valid: true }),
+      };
     }
     /* Esri answers a missing tile too, with its grey placeholder: the tests check which tiles were asked for. */
     return { ok: true, status: 200, arrayBuffer: async () => BYTES.buffer, blob: async () => new Blob([BYTES]) };
   };
   const crops = [];
-  globalThis.createImageBitmap = async (blob, ...args) => {
+  globalThis.createImageBitmap = async (_blob, ...args) => {
     crops.push(args);
     return { bitmap: true };
   };
@@ -57,7 +62,11 @@ test("a tile Esri has comes back as its bytes, after one tilemap read for its bl
     [`${ESRI_TILEMAP}/14/192/96/32/32`],
     "one read per 32 by 32 block",
   );
-  assert.equal(log.find((r) => r.url.startsWith(TILE)).signal, controller.signal, "the tile read stops with MapLibre's");
+  assert.equal(
+    log.find((r) => r.url.startsWith(TILE)).signal,
+    controller.signal,
+    "the tile read stops with MapLibre's",
+  );
   assert.equal(crops.length, 0);
 });
 
@@ -106,7 +115,9 @@ test("a tilemap Esri marks invalid counts as unknown: the tile is asked for", as
 });
 
 test("a tile outside the block Esri answered for counts as present", async () => {
-  const { tiles } = esri(() => 13, { tilemap: (json) => ({ ...json, location: { ...json.location, width: 1, height: 1 } }) });
+  const { tiles } = esri(() => 13, {
+    tilemap: (json) => ({ ...json, location: { ...json.location, width: 1, height: 1 } }),
+  });
   /* The block starts at column 10208, row 12224: the tile is not its first. */
   await tile(14, 2 * 5105, 2 * 6115);
   assert.deepEqual(tiles(), ["14/12230/10210"]);

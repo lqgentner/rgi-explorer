@@ -25,7 +25,10 @@ const pressed = () => $("#controls .terrain-btn").getAttribute("aria-pressed");
 const since = (mark) => map().calls.slice(mark);
 
 test("the compass leads the column, idle, and the arrows turn the map 45°", () => {
-  assert.deepEqual([...$("#controls").children].slice(0, 2).map((n) => n.className), ["compass", "terrain-btn"]);
+  assert.deepEqual(
+    [...$("#controls").children].slice(0, 2).map((n) => n.className),
+    ["compass", "terrain-btn"],
+  );
   assert.equal($(".compass").hasAttribute("data-idle"), true);
   click($('.compass button[aria-label="Rotate left"]'));
   assert.equal(map().getBearing(), 45);

@@ -4,14 +4,23 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { loadPage, load } from "./helpers/browser.js";
+import { load, loadPage } from "./helpers/browser.js";
 
 const { document } = await loadPage();
 const { bands, renderHypsometry } = await load("js/hypsometry.js");
 
-const PERMILLE = [1, 1, 2, 3, 5, 4, 5, 5, 5, 13, 11, 14, 9, 15, 16, 17, 20, 18, 9, 12, 10, 23, 35, 35, 22, 29, 31,
-  30, 28, 32, 38, 40, 46, 45, 42, 46, 50, 48, 44, 41, 36, 23, 15, 11, 7, 4, 2, 1, 0, 1];
-const ALETSCH = { hypso_z0_m: 1625, hypso_permille: PERMILLE, zmin_m: 1578.3491, zmax_m: 4091.6558, zmed_m: 3152.1602, zmean_m: 3053.717 };
+const PERMILLE = [
+  1, 1, 2, 3, 5, 4, 5, 5, 5, 13, 11, 14, 9, 15, 16, 17, 20, 18, 9, 12, 10, 23, 35, 35, 22, 29, 31, 30, 28, 32, 38, 40,
+  46, 45, 42, 46, 50, 48, 44, 41, 36, 23, 15, 11, 7, 4, 2, 1, 0, 1,
+];
+const ALETSCH = {
+  hypso_z0_m: 1625,
+  hypso_permille: PERMILLE,
+  zmin_m: 1578.3491,
+  zmax_m: 4091.6558,
+  zmed_m: 3152.1602,
+  zmean_m: 3053.717,
+};
 
 const draw = (props = ALETSCH) => {
   const el = document.createElement("div");
@@ -36,7 +45,10 @@ test("one bar per band, zero bands included, in the bars' one lighter blue", () 
   assert.match(css, /--bar:\s*#4a9ac2;/, "lighter than the buttons' --accent");
   assert.equal(Number(rects[48].getAttribute("width")), 0);
   const ys = rects.map((r) => Number(r.getAttribute("y")));
-  assert.ok(ys.every((y, i) => i === 0 || y < ys[i - 1]), "higher bands sit higher");
+  assert.ok(
+    ys.every((y, i) => i === 0 || y < ys[i - 1]),
+    "higher bands sit higher",
+  );
 });
 
 test("the widest bar fills the plot and the median line is dashed and red", () => {
@@ -94,7 +106,12 @@ test("a glacier without a mean or median still draws", () => {
 
 test("one band and 105 bands draw with finite geometry", () => {
   for (const n of [1, 105]) {
-    const el = draw({ hypso_z0_m: 500, hypso_permille: Array.from({ length: n }, (_, i) => (i % 7) + 1), zmed_m: 500, zmean_m: 500 });
+    const el = draw({
+      hypso_z0_m: 500,
+      hypso_permille: Array.from({ length: n }, (_, i) => (i % 7) + 1),
+      zmed_m: 500,
+      zmean_m: 500,
+    });
     const rects = [...el.querySelectorAll("rect")];
     assert.equal(rects.length, n);
     for (const node of el.querySelectorAll("rect, line, text")) {
@@ -122,7 +139,9 @@ test("the axes are labelled: elevation on the left, area in percent below", () =
   assert.ok(Number(elevation.getAttribute("y")) > 0, "the rotated label stays inside the left edge");
   const area = texts.find((t) => t.textContent === "Area (%)");
   assert.ok(area);
-  const bottom = Math.max(...[...svg.querySelectorAll("rect")].map((r) => Number(r.getAttribute("y")) + Number(r.getAttribute("height"))));
+  const bottom = Math.max(
+    ...[...svg.querySelectorAll("rect")].map((r) => Number(r.getAttribute("y")) + Number(r.getAttribute("height"))),
+  );
   assert.ok(Number(area.getAttribute("y")) > bottom && Number(area.getAttribute("y")) <= vbHeight);
   assert.ok(vbWidth >= 360);
 });
@@ -130,7 +149,10 @@ test("the axes are labelled: elevation on the left, area in percent below", () =
 test("the area ticks are percent on the bars' scale", () => {
   const el = draw();
   const ticks = [...el.querySelectorAll(".x-axis text.tick")];
-  assert.deepEqual(ticks.map((t) => t.textContent), ["0", "1", "2", "3", "4", "5"]);
+  assert.deepEqual(
+    ticks.map((t) => t.textContent),
+    ["0", "1", "2", "3", "4", "5"],
+  );
   const left = Number(el.querySelector("rect").getAttribute("x"));
   const widest = [...el.querySelectorAll("rect")].reduce((a, r) => Math.max(a, Number(r.getAttribute("width"))), 0);
   /* The widest band holds 50 ‰, 5 %: its bar ends at the 5 % tick. */
@@ -141,25 +163,48 @@ test("the area ticks are percent on the bars' scale", () => {
 test("area ticks fit a band of any width", () => {
   const cases = [
     [[1000], ["0", "20", "40", "60", "80", "100"]],
-    [[500, 500], ["0", "10", "20", "30", "40", "50"]],
-    [[180, 820], ["0", "20", "40", "60", "80"]],
+    [
+      [500, 500],
+      ["0", "10", "20", "30", "40", "50"],
+    ],
+    [
+      [180, 820],
+      ["0", "20", "40", "60", "80"],
+    ],
     [Array.from({ length: 200 }, () => 5), ["0", "0.1", "0.2", "0.3", "0.4", "0.5"]],
   ];
   for (const [permille, expected] of cases) {
     const el = draw({ hypso_z0_m: 1000, hypso_permille: permille });
-    assert.deepEqual([...el.querySelectorAll(".x-axis text.tick")].map((t) => t.textContent), expected, String(permille.length));
+    assert.deepEqual(
+      [...el.querySelectorAll(".x-axis text.tick")].map((t) => t.textContent),
+      expected,
+      String(permille.length),
+    );
   }
 });
 
 test("the summary names the band size and the largest band", () => {
-  assert.match(draw().querySelector("svg").getAttribute("aria-label"), /50 m elevation band.*largest band 5% at 3,425 m/);
+  assert.match(
+    draw().querySelector("svg").getAttribute("aria-label"),
+    /50 m elevation band.*largest band 5% at 3,425 m/,
+  );
 });
 
 const heights = (el) => [...el.querySelectorAll("rect")].map((r) => Number(r.getAttribute("height")));
 
 test("a small glacier's bands are no taller than 24 px, and its short plot pads the elevation axis evenly", () => {
-  const el = draw({ hypso_z0_m: 2875, hypso_permille: [440, 290, 230, 40], zmin_m: 2850, zmax_m: 3022, zmed_m: 2912, zmean_m: 2919 });
-  assert.ok(heights(el).every((height) => height <= 24), String(heights(el)));
+  const el = draw({
+    hypso_z0_m: 2875,
+    hypso_permille: [440, 290, 230, 40],
+    zmin_m: 2850,
+    zmax_m: 3022,
+    zmed_m: 2912,
+    zmean_m: 2919,
+  });
+  assert.ok(
+    heights(el).every((height) => height <= 24),
+    String(heights(el)),
+  );
   const axis = el.querySelector(".y-axis line");
   const [top, bottom] = [axis.getAttribute("y1"), axis.getAttribute("y2")].map(Number);
   const rects = [...el.querySelectorAll("rect")];

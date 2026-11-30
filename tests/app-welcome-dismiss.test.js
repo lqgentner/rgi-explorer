@@ -29,7 +29,11 @@ test("tabbing into the search keeps the welcome; typing in it closes the welcome
   assert.equal(welcome.hidden, false);
   const input = document.querySelector("#search input");
   input.focus();
-  assert.equal(welcome.hidden, false, "a keyboard reader's first Tab lands in the search and still reaches Take the tour");
+  assert.equal(
+    welcome.hidden,
+    false,
+    "a keyboard reader's first Tab lands in the search and still reaches Take the tour",
+  );
   input.value = "a";
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
   assert.equal(welcome.hidden, true);

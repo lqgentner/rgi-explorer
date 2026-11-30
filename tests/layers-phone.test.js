@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadPage, load } from "./helpers/browser.js";
+import { load, loadPage } from "./helpers/browser.js";
 
 const { window, document, setPhone } = await loadPage({ phone: true });
 const { mountLayers } = await load("js/layers.js");
@@ -52,7 +52,9 @@ test("Escape closes the pane and returns focus to the layers button", () => {
   const fab = root.querySelector('button[aria-label="Layers"]');
   fab.click();
   const pane = [...document.querySelectorAll(".layers-pane")].at(-1);
-  pane.querySelector('button[aria-label="Close"]').dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  pane
+    .querySelector('button[aria-label="Close"]')
+    .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   assert.equal(pane.hidden, true);
   assert.equal(document.activeElement, fab);
 });
@@ -115,7 +117,13 @@ test("a change of layout moves the toggles between the pane and the drawer, and 
 test("onPane hears the pane open and close, once for each real change", () => {
   const root = document.body.appendChild(document.createElement("div"));
   const heard = [];
-  mountLayers(root, { base: "standard", layers: new Set(), onBase() {}, onToggle() {}, onPane: (open) => heard.push(open) });
+  mountLayers(root, {
+    base: "standard",
+    layers: new Set(),
+    onBase() {},
+    onToggle() {},
+    onPane: (open) => heard.push(open),
+  });
   const pane = [...document.querySelectorAll(".layers-pane")].at(-1);
   root.querySelector(".layers-open").click();
   pane.querySelector('button[aria-label="Close"]').click();

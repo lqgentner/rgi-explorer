@@ -7,7 +7,7 @@ import { before, test } from "node:test";
 
 import * as hyparquet from "hyparquet";
 
-import { loadPage, load, settle } from "./helpers/browser.js";
+import { load, loadPage, settle } from "./helpers/browser.js";
 import { fixtureCatalog, PARQUET_DIR } from "./helpers/served.js";
 
 const { document, window, setPhone } = await loadPage();
@@ -18,14 +18,27 @@ const { mountCard } = await load("js/card.js");
 
 const catalog = await fixtureCatalog(loadCatalog);
 
-const IDS = ["RGI2000-v7.0-G-11-02596", "RGI2000-v7.0-G-11-00001", "RGI2000-v7.0-G-03-00002",
-  "RGI2000-v7.0-G-11-00003", "RGI2000-v7.0-G-11-00004"];
+const IDS = [
+  "RGI2000-v7.0-G-11-02596",
+  "RGI2000-v7.0-G-11-00001",
+  "RGI2000-v7.0-G-03-00002",
+  "RGI2000-v7.0-G-11-00003",
+  "RGI2000-v7.0-G-11-00004",
+];
 const regions = [
   { level: 1, o1region: "11", o2region: null, full_name: "Central Europe" },
   { level: 1, o1region: "03", o2region: null, full_name: "Arctic Canada North" },
   { level: 2, o1region: "11", o2region: "11-01", full_name: "Alps" },
 ];
-const OVERVIEW_PROPS = { rgi_id: IDS[0], display_name: "Grosser Aletsch Gletscher", area_km2: 81.78, zmed_m: 3152, surge_type: 0, term_type: 9, is_rgi6: false };
+const OVERVIEW_PROPS = {
+  rgi_id: IDS[0],
+  display_name: "Grosser Aletsch Gletscher",
+  area_km2: 81.78,
+  zmed_m: 3152,
+  surge_type: 0,
+  term_type: 9,
+  is_rgi6: false,
+};
 
 let handle;
 before(async () => {
@@ -40,7 +53,8 @@ function setup(over = {}) {
   const calls = [];
   const rowOf = async (id) => (IDS.includes(id) ? IDS.indexOf(id) : null);
   const ctx = {
-    catalog, regions,
+    catalog,
+    regions,
     parquet: { open: async () => handle, rowOf },
     photos: async () => [],
     onClose: () => calls.push("close"),
@@ -155,9 +169,17 @@ test("a pick the index cannot place renders the props without an error", async (
 
 test("a late read for A is ignored after B opens", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   const { root, card } = setup({
-    parquet: { open: async () => handle, rowOf: async (id) => { if (id === IDS[0]) await gate; return IDS.indexOf(id); } },
+    parquet: {
+      open: async () => handle,
+      rowOf: async (id) => {
+        if (id === IDS[0]) await gate;
+        return IDS.indexOf(id);
+      },
+    },
   });
   const a = card.open({ rgiId: IDS[0], props: { display_name: "A glacier" } });
   const b = card.open({ rgiId: IDS[1], props: { display_name: "B glacier" } });
@@ -172,7 +194,12 @@ test("a late read for A is ignored after B opens", async () => {
 
 test("a photos call gets a signal that aborts on the next open and on close", async () => {
   const signals = [];
-  const { card } = setup({ photos: async (g, signal) => { signals.push(signal); return []; } });
+  const { card } = setup({
+    photos: async (_glacier, signal) => {
+      signals.push(signal);
+      return [];
+    },
+  });
   await card.open({ rgiId: IDS[0], props: {} });
   await card.open({ rgiId: IDS[1], props: {} });
   assert.equal(signals[0].aborted, true);
@@ -182,7 +209,13 @@ test("a photos call gets a signal that aborts on the next open and on close", as
 });
 
 test("a rejecting or throwing photos call leaves the card intact", async () => {
-  for (const photos of [() => Promise.reject(new Error("down")), () => { throw new Error("sync"); }, () => new Promise(() => {})]) {
+  for (const photos of [
+    () => Promise.reject(new Error("down")),
+    () => {
+      throw new Error("sync");
+    },
+    () => new Promise(() => {}),
+  ]) {
     const { root, card } = setup({ photos });
     await card.open({ rgiId: IDS[0], props: {} });
     await settle();
@@ -198,14 +231,19 @@ test("the buttons call the context", async () => {
   assert.ok(button("Use this data").classList.contains("primary"));
   const glyph = (label) => button(label).querySelector("use").getAttribute("href").split("#")[1];
   assert.deepEqual(["Use this data", "Zoom to", "Share"].map(glyph), ["database", "scan-search", "share-2"]);
-  for (const label of ["Use this data", "Zoom to", "Share"]) assert.equal(button(label).firstChild.tagName, "svg", "the icon leads");
+  for (const label of ["Use this data", "Zoom to", "Share"])
+    assert.equal(button(label).firstChild.tagName, "svg", "the icon leads");
   click(button("Use this data"));
   click(button("Zoom to"));
   click(button("Share"));
   assert.deepEqual(calls[0], ["use", IDS[0]]);
   assert.equal(calls[1][1].xmin, 7.931361);
   assert.equal(calls[2], "share");
-  assert.equal(root.querySelector('[aria-label="Close"]'), null, "without a band, the search bar's Close closes the card");
+  assert.equal(
+    root.querySelector('[aria-label="Close"]'),
+    null,
+    "without a band, the search bar's Close closes the card",
+  );
 });
 
 test("Zoom to passes the props before the bbox arrives", () => {
@@ -255,7 +293,10 @@ test("the GLIMS ID links to the GLIMS page", async () => {
   assert.equal(link.href, "https://www.glims.org/maps/info.html?anlys_id=753957");
   assert.equal(link.textContent, "G008032E46504N");
   assert.equal(link.target, "_blank");
-  assert.ok(link.querySelector("svg.icon use").getAttribute("href").endsWith("#external-link"), "an icon marks the new tab");
+  assert.ok(
+    link.querySelector("svg.icon use").getAttribute("href").endsWith("#external-link"),
+    "an icon marks the new tab",
+  );
 });
 
 test("+ N more expands the RGI 6.0 overlaps in place", async () => {
@@ -270,7 +311,10 @@ test("+ N more expands the RGI 6.0 overlaps in place", async () => {
   const more = rowBig().querySelector("button.more-links");
   assert.equal(more.textContent, "+ 2 more");
   click(more);
-  assert.deepEqual([...rowBig().querySelectorAll(".link-id")].map((n) => n.textContent), links.map((l) => l.rgi6_id));
+  assert.deepEqual(
+    [...rowBig().querySelectorAll(".link-id")].map((n) => n.textContent),
+    links.map((l) => l.rgi6_id),
+  );
   assert.equal(rowBig().querySelector("button.more-links"), null);
   assert.equal(document.activeElement.textContent, "D", "the first revealed ID takes the focus");
 });
@@ -291,7 +335,10 @@ test("Submission starts collapsed and, open, shows every row with no show more",
   const details = root.querySelector("details.group-submission");
   assert.equal(details.open, false);
   const labels = ["Analysts", "Analysis ID", "Submission ID", "Regional center ID"];
-  assert.ok(labels.every((l) => !rowOfLabel(root, l).hidden), "the collapsed group hides nothing more");
+  assert.ok(
+    labels.every((l) => !rowOfLabel(root, l).hidden),
+    "the collapsed group hides nothing more",
+  );
   assert.equal(root.querySelector(".group-submission .show-more"), null);
   details.open = true;
   details.dispatchEvent(new window.Event("toggle"));
@@ -348,11 +395,20 @@ test("the sidebar's scrollbar gutter is part of the white sheet, with a dark gre
   assert.match(sidebar, /background: var\(--surface\);/, "a classic scrollbar's gutter is white, not a strip of map");
   assert.doesNotMatch(sidebar, /box-shadow/, "the scroller clips its own shadow");
   assert.doesNotMatch(sidebar, /scrollbar-(width|color)/, "either standard property turns ::-webkit-scrollbar off");
-  assert.doesNotMatch(css, /(html|body|:root|#sidebar)\s*\{[^}]*scrollbar-color/, "nor may an ancestor pass scrollbar-color down");
-  const desktop = /\n@media \(min-width: 641px\) \{\n  #card::-webkit-scrollbar \{\s*width: 8px;\s*\}([\s\S]*?)\n\}/.exec(css);
+  assert.doesNotMatch(
+    css,
+    /(html|body|:root|#sidebar)\s*\{[^}]*scrollbar-color/,
+    "nor may an ancestor pass scrollbar-color down",
+  );
+  const desktop =
+    /\n@media \(min-width: 641px\) \{\n  #card::-webkit-scrollbar \{\s*width: 8px;\s*\}([\s\S]*?)\n\}/.exec(css);
   assert.ok(desktop, "on the desktop Chrome and Safari draw an 8 px bar");
   assert.match(desktop[1], /#card::-webkit-scrollbar-track \{\s*background: var\(--surface\);/);
-  assert.match(desktop[1], /#card::-webkit-scrollbar-thumb \{\s*border-radius: 4px;\s*background: var\(--muted\);/, "a dark grey thumb filling the gutter");
+  assert.match(
+    desktop[1],
+    /#card::-webkit-scrollbar-thumb \{\s*border-radius: 4px;\s*background: var\(--muted\);/,
+    "a dark grey thumb filling the gutter",
+  );
   assert.match(
     css,
     /@supports not selector\(::-webkit-scrollbar\) \{\s*#card \{\s*scrollbar-color: var\(--muted\) var\(--surface\);\s*\}/,
@@ -363,13 +419,25 @@ test("the sidebar's scrollbar gutter is part of the white sheet, with a dark gre
   assert.doesNotMatch(panel, /box-shadow/, "the scroller clips its children's shadows");
   const shadow = /\n  #sidebar::after \{([^}]*)\}/.exec(css)[1];
   assert.match(shadow, /position: fixed;/);
-  assert.match(shadow, /width: var\(--sidebar-w\);/, "the white sheet with its gutter, so the shadow falls past the scrollbar");
+  assert.match(
+    shadow,
+    /width: var\(--sidebar-w\);/,
+    "the white sheet with its gutter, so the shadow falls past the scrollbar",
+  );
   assert.match(shadow, /box-shadow: var\(--shadow\);/);
   assert.match(shadow, /z-index: 2;/, "under the sidebar's 3");
   assert.match(shadow, /transition: translate var\(--slide\);/);
-  assert.match(css, /#sidebar:has\(> #card\[hidden\]\)::after \{\s*translate: calc\(-100% - 16px\) 0;/, "it slides out with the card");
+  assert.match(
+    css,
+    /#sidebar:has\(> #card\[hidden\]\)::after \{\s*translate: calc\(-100% - 16px\) 0;/,
+    "it slides out with the card",
+  );
   assert.match(panel, /min-height: 100%;/, "white to the foot of the sidebar, however short the panel");
-  assert.match(panel, /box-sizing: border-box;/, "its bottom padding inside that height, so a short panel does not scroll");
+  assert.match(
+    panel,
+    /box-sizing: border-box;/,
+    "its bottom padding inside that height, so a short panel does not scroll",
+  );
 });
 
 test("the buttons take the outer radius, the tiles and table the tile radius, and the ⓘ sits concentric", () => {
@@ -378,14 +446,18 @@ test("the buttons take the outer radius, the tiles and table the tile radius, an
   assert.match(css, /--radius:\s*16px/);
   assert.match(css, /--tile-radius:\s*12px/);
   assert.match(rule("\\.btn"), /border-radius:\s*var\(--radius\)/);
-  for (const sel of ["\\.key-tile", "\\.members-scroll"]) assert.match(rule(sel), /border-radius:\s*var\(--tile-radius\)/, sel);
+  for (const sel of ["\\.key-tile", "\\.members-scroll"])
+    assert.match(rule(sel), /border-radius:\s*var\(--tile-radius\)/, sel);
   const info = rule("\\.key-tile \\.info");
-  for (const side of ["right", "bottom"]) assert.match(info, new RegExp(`${side}:\\s*calc\\(var\\(--tile-radius\\) - 1px - 7px\\)`), side);
+  for (const side of ["right", "bottom"])
+    assert.match(info, new RegExp(`${side}:\\s*calc\\(var\\(--tile-radius\\) - 1px - 7px\\)`), side);
 });
 
 test("the search and the layer control sit outside the card container", () => {
   const page = new window.DOMParser().parseFromString(
-    fs.readFileSync(new URL("../index.html", import.meta.url), "utf8"), "text/html");
+    fs.readFileSync(new URL("../index.html", import.meta.url), "utf8"),
+    "text/html",
+  );
   const card = page.getElementById("card");
   assert.ok(card && page.getElementById("sidebar").contains(card));
   assert.equal(card.contains(page.getElementById("search")), false);
@@ -418,7 +490,10 @@ async function fakeHandle(count, rows) {
 }
 
 test("null or empty hypsometry settles on a message, not Loading", async () => {
-  for (const hypso of [{ hypso_permille: null, hypso_z0_m: null }, { hypso_permille: [], hypso_z0_m: 1000 }]) {
+  for (const hypso of [
+    { hypso_permille: null, hypso_z0_m: null },
+    { hypso_permille: [], hypso_z0_m: 1000 },
+  ]) {
     const real = globalThis.hyparquet;
     const h = await fakeHandle(1, async () => ({}));
     globalThis.hyparquet = { ...real, parquetReadObjects: async () => [{ ...hypso, bbox: null, rgi6_links: null }] };
@@ -438,7 +513,9 @@ test("null or empty hypsometry settles on a message, not Loading", async () => {
 
 test("a late readRow for A is ignored after B opens", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   const names = ["Late A", "Prompt B"];
   const read = async ({ rowStart }) => {
     if (rowStart === 0) await gate;
@@ -462,26 +539,28 @@ test("a late readRow for A is ignored after B opens", async () => {
   }
 });
 
-test("on the phone, with a band, the header and actions sit in the band and the photo and tabs in the sheet", () => onPhone(async () => {
-  const band = document.createElement("div");
-  const sheet = document.createElement("div");
-  const { root, card, calls } = setup({ band, sheet });
-  await card.open({ rgiId: IDS[0], props: OVERVIEW_PROPS });
-  assert.equal(text(band, ".card-title"), "Grosser Aletsch Gletscher");
-  assert.ok([...band.querySelectorAll("button")].some((b) => b.textContent === "Use this data"));
-  assert.ok(band.querySelector(".card-close"));
-  assert.equal(sheet.querySelector(".card-title"), null);
-  assert.ok(sheet.querySelector(".photo"));
-  assert.ok(sheet.querySelector("[role=tablist]"));
-  assert.equal(root.children.length, 0, "the sidebar stays empty");
-  card.close();
-  assert.equal(sheet.hidden, true);
-  for (const node of band.children) assert.equal(node.hidden, true, "a closed card leaves the band to the other panel");
-  await card.open({ rgiId: IDS[0], props: OVERVIEW_PROPS });
-  for (const node of band.children) assert.equal(node.hidden, false);
-  click(band.querySelector(".card-close"));
-  assert.equal(calls.at(-1), "close");
-}));
+test("on the phone, with a band, the header and actions sit in the band and the photo and tabs in the sheet", () =>
+  onPhone(async () => {
+    const band = document.createElement("div");
+    const sheet = document.createElement("div");
+    const { root, card, calls } = setup({ band, sheet });
+    await card.open({ rgiId: IDS[0], props: OVERVIEW_PROPS });
+    assert.equal(text(band, ".card-title"), "Grosser Aletsch Gletscher");
+    assert.ok([...band.querySelectorAll("button")].some((b) => b.textContent === "Use this data"));
+    assert.ok(band.querySelector(".card-close"));
+    assert.equal(sheet.querySelector(".card-title"), null);
+    assert.ok(sheet.querySelector(".photo"));
+    assert.ok(sheet.querySelector("[role=tablist]"));
+    assert.equal(root.children.length, 0, "the sidebar stays empty");
+    card.close();
+    assert.equal(sheet.hidden, true);
+    for (const node of band.children)
+      assert.equal(node.hidden, true, "a closed card leaves the band to the other panel");
+    await card.open({ rgiId: IDS[0], props: OVERVIEW_PROPS });
+    for (const node of band.children) assert.equal(node.hidden, false);
+    click(band.querySelector(".card-close"));
+    assert.equal(calls.at(-1), "close");
+  }));
 
 test("a change of layout moves an open card between the sidebar and the sheet", async () => {
   const band = document.createElement("div");
@@ -505,7 +584,11 @@ test("a change of layout moves an open card between the sidebar and the sheet", 
   assert.equal(section.parentElement, root);
   assert.equal(root.hidden, false);
   assert.equal(sheet.hidden, true);
-  assert.equal(section.querySelector(".photo").nextElementSibling.className, "card-head", "the header sits under the photo again");
+  assert.equal(
+    section.querySelector(".photo").nextElementSibling.className,
+    "card-head",
+    "the header sits under the photo again",
+  );
   assert.equal(band.querySelector(".card-close"), null, "the search bar's Close closes the card on desktop");
 });
 
@@ -520,9 +603,14 @@ test("the header leaves the area to the overview", async () => {
 
 const BBOX = { xmin: 7.93, ymin: 46.39, xmax: 8.08, ymax: 46.56 };
 const PHOTO = (n, extra = {}) => ({
-  src: `https://thumb.wikimedia.org/${n}.jpg`, file: `${n}.jpg`, page: `https://commons.wikimedia.org/wiki/File:${n}.jpg`,
-  author: `Author ${n}`, license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-  source: `Wikidata Q${n} · P18`, ...extra,
+  src: `https://thumb.wikimedia.org/${n}.jpg`,
+  file: `${n}.jpg`,
+  page: `https://commons.wikimedia.org/wiki/File:${n}.jpg`,
+  author: `Author ${n}`,
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+  source: `Wikidata Q${n} · P18`,
+  ...extra,
 });
 const PHOTOS = [PHOTO(1), PHOTO(2)];
 const WITH_BBOX = { ...OVERVIEW_PROPS, bbox: BBOX };
@@ -531,7 +619,12 @@ const counts = (root) => [...root.querySelectorAll(".photo-count")].map((n) => n
 
 test("the imagery is the first image and keeps its element when photos arrive", async () => {
   let resolve;
-  const { root, card } = setup({ photos: () => new Promise((r) => { resolve = r; }) });
+  const { root, card } = setup({
+    photos: () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  });
   card.open({ rgiId: IDS[0], props: WITH_BBOX });
   const crop = root.querySelector(".strip-tile img.photo-crop");
   assert.ok(crop);
@@ -604,7 +697,9 @@ test("a new glacier starts at its first image", async () => {
 test("a change of layout re-frames the crop in the same image", async () => {
   let phone = false;
   const { root, card, ctx } = setup();
-  Object.defineProperty(ctx, "crop", { get: () => (phone ? { size: [720, 360], top: 0 } : { size: [816, 560], top: 144 }) });
+  Object.defineProperty(ctx, "crop", {
+    get: () => (phone ? { size: [720, 360], top: 0 } : { size: [816, 560], top: 144 }),
+  });
   await card.open({ rgiId: IDS[0], props: WITH_BBOX });
   const crop = root.querySelector("img.photo-crop");
   assert.match(crop.getAttribute("src"), /size=816,560/);
@@ -639,7 +734,11 @@ test("a click on an image opens the viewer there, and closing shows that image i
   const viewer = document.querySelector("dialog.viewer");
   assert.ok(viewer.open || viewer.hasAttribute("open"));
   assert.equal(viewer.querySelector(".viewer-dock .viewer-count").textContent, "2 / 3");
-  assert.equal(viewer.querySelector(".viewer-slide.current .viewer-image").getAttribute("src"), PHOTOS[0].src, "the strip's thumbnail stands in");
+  assert.equal(
+    viewer.querySelector(".viewer-slide.current .viewer-image").getAttribute("src"),
+    PHOTOS[0].src,
+    "the strip's thumbnail stands in",
+  );
   const credit = viewer.querySelector(".viewer-dock .viewer-credit");
   assert.match(credit.textContent, /Author 1/);
   assert.match(credit.textContent, /Wikidata Q1 · P18/);
@@ -647,7 +746,11 @@ test("a click on an image opens the viewer there, and closing shows that image i
   viewer.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
   viewer.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   assert.equal(root.querySelector(".photo-next").hidden, true, "the strip shows the third image");
-  assert.equal(document.activeElement, tilesOf(root)[2].querySelector(".strip-open"), "focus lands on the image closed on");
+  assert.equal(
+    document.activeElement,
+    tilesOf(root)[2].querySelector(".strip-open"),
+    "focus lands on the image closed on",
+  );
   card.close();
 });
 
@@ -655,7 +758,10 @@ test("a new glacier's crop is a new image, so the last glacier's imagery never s
   const { root, card } = setup();
   await card.open({ rgiId: IDS[0], props: WITH_BBOX });
   const first = root.querySelector("img.photo-crop");
-  await card.open({ rgiId: IDS[1], props: { ...WITH_BBOX, rgi_id: IDS[1], bbox: { xmin: 1, ymin: 2, xmax: 3, ymax: 4 } } });
+  await card.open({
+    rgiId: IDS[1],
+    props: { ...WITH_BBOX, rgi_id: IDS[1], bbox: { xmin: 1, ymin: 2, xmax: 3, ymax: 4 } },
+  });
   const second = root.querySelector("img.photo-crop");
   assert.notEqual(second, first);
   first.dispatchEvent(new window.Event("error"));

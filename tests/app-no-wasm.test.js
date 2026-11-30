@@ -50,6 +50,9 @@ test("without WebAssembly the page starts the map and searches the ZSTD index", 
   input.focus();
   input.value = "aletsch";
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  await waitFor(() => [...document.querySelectorAll("#search li .title")]
-    .some((title) => title.textContent === "Grosser Aletsch Gletscher"));
+  await waitFor(() =>
+    [...document.querySelectorAll("#search li .title")].some(
+      (title) => title.textContent === "Grosser Aletsch Gletscher",
+    ),
+  );
 });

@@ -25,7 +25,13 @@ test("a search pick folds the credits, as the first drag of the map does", async
   input.focus();
   input.value = "aletsch";
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  click(await waitFor(() => [...document.querySelectorAll("#search li")].find((li) => li.querySelector(".title").textContent === "Grosser Aletsch Gletscher")));
+  click(
+    await waitFor(() =>
+      [...document.querySelectorAll("#search li")].find(
+        (li) => li.querySelector(".title").textContent === "Grosser Aletsch Gletscher",
+      ),
+    ),
+  );
   await waitFor(() => document.body.classList.contains("card-open"));
   assert.ok(!box.classList.contains("open"));
 });

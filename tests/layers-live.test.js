@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 
-import { FakeMap, loadPage, load } from "./helpers/browser.js";
+import { FakeMap, load, loadPage } from "./helpers/browser.js";
 
 const { window, document } = await loadPage();
 const { mountLayers } = await load("js/layers.js");
@@ -16,7 +16,13 @@ function setup(base = "standard", standardPicture = async () => "data:image/jpeg
   const root = document.createElement("div");
   const map = new FakeMap({ center: [0, 0], zoom: 11 });
   const api = mountLayers(root, {
-    base, layers: new Set(), onBase() {}, onToggle() {}, map, standardPicture, backgrounds: BACKGROUNDS,
+    base,
+    layers: new Set(),
+    onBase() {},
+    onToggle() {},
+    map,
+    standardPicture,
+    backgrounds: BACKGROUNDS,
   });
   const rest = () => {
     map.fire("idle");
@@ -51,7 +57,11 @@ test("the imagery thumbnail asks Esri for the view", async () => {
   rest();
   await flush();
   assert.match(image.dataset.want, /^https:\/\/server\.arcgisonline\.com\/.*\/export\?bbox=/);
-  assert.match(decodeURIComponent(image.getAttribute("src")), /^data:image\/svg\+xml,.*fill="#3c4043"/, "the plain background stays until the picture loads");
+  assert.match(
+    decodeURIComponent(image.getAttribute("src")),
+    /^data:image\/svg\+xml,.*fill="#3c4043"/,
+    "the plain background stays until the picture loads",
+  );
 });
 
 test("the standard thumbnail shows the hidden map's picture of the view", async () => {

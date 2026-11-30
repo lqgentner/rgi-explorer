@@ -37,7 +37,8 @@ export function bands(z0, permille) {
 
 /** A tick step that gives a handful of labels over the span, at least two bands apart on the plot. */
 function tickStep(span, pxPerMeter) {
-  for (const step of [50, 100, 200, 500, 1000, 2000, 5000]) if (span / step <= 6 && step * pxPerMeter >= 2 * FONT) return step;
+  for (const step of [50, 100, 200, 500, 1000, 2000, 5000])
+    if (span / step <= 6 && step * pxPerMeter >= 2 * FONT) return step;
   return 10000;
 }
 
@@ -74,7 +75,12 @@ function draw(chart, props, width) {
   const pad = ((plotHeight / bandHeight - list.length) * HYPSO_BAND_M) / 2;
   const low = list[0].center - HYPSO_BAND_M / 2 - pad;
   const high = list.at(-1).center + HYPSO_BAND_M / 2 + pad;
-  const plot = { left: PLOT_LEFT, right: Math.max(PLOT_LEFT + 60, width - RIGHT_ROOM), top: PLOT_TOP, bottom: PLOT_TOP + plotHeight };
+  const plot = {
+    left: PLOT_LEFT,
+    right: Math.max(PLOT_LEFT + 60, width - RIGHT_ROOM),
+    top: PLOT_TOP,
+    bottom: PLOT_TOP + plotHeight,
+  };
   const y = (elevation) => plot.top + ((high - elevation) / (high - low)) * plotHeight;
   const widest = Math.max(1, ...list.map((b) => b.permille));
   /* Bars scale to the widest band; x takes a share in percent, a tenth of the permille. */
@@ -96,7 +102,12 @@ function draw(chart, props, width) {
     );
   }
   const middle = (plot.top + plot.bottom) / 2;
-  axis.append(text({ x: TITLE_X, y: middle, transform: `rotate(-90 ${TITLE_X} ${middle})`, "text-anchor": "middle" }, "Elevation (m)"));
+  axis.append(
+    text(
+      { x: TITLE_X, y: middle, transform: `rotate(-90 ${TITLE_X} ${middle})`, "text-anchor": "middle" },
+      "Elevation (m)",
+    ),
+  );
   chart.append(axis);
 
   const xAxis = svg("g", { class: "axis x-axis" });
@@ -111,7 +122,9 @@ function draw(chart, props, width) {
       text({ class: "tick", x: at, y: plot.bottom + 4 + FONT, "text-anchor": "middle" }, PERCENT.format(i * pStep)),
     );
   }
-  xAxis.append(text({ x: (plot.left + plot.right) / 2, y: plot.bottom + 10 + 2 * FONT, "text-anchor": "middle" }, "Area (%)"));
+  xAxis.append(
+    text({ x: (plot.left + plot.right) / 2, y: plot.bottom + 10 + 2 * FONT, "text-anchor": "middle" }, "Area (%)"),
+  );
   chart.append(xAxis);
 
   const bars = svg("g", { class: "bars" });
@@ -174,8 +187,13 @@ export function renderHypsometry(el, props) {
   fit(DEFAULT_WIDTH);
 
   const { zmin_m: min, zmax_m: max } = props;
-  const range = h("p", { class: "hypso-range" },
-    [known(min) ? `Min ${formatInt(min)} m` : null, known(max) ? `Max ${formatInt(max)} m` : null].filter(Boolean).join(" · "));
+  const range = h(
+    "p",
+    { class: "hypso-range" },
+    [known(min) ? `Min ${formatInt(min)} m` : null, known(max) ? `Max ${formatInt(max)} m` : null]
+      .filter(Boolean)
+      .join(" · "),
+  );
   el.replaceChildren(chart, range);
   fit(chart.getBoundingClientRect().width);
 

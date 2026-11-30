@@ -1,0 +1,61 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    // The fixtures copy the mirror's and the services' responses as they are,
+    // and scripts/make_layer_previews.py writes js/previews.js.
+    "includes": ["**", "!tests/fixtures", "!js/previews.js"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // It compares selectors without the DOM, so it flags rules that match
+        // different elements, or a state such as :active declared before its base.
+        "noDescendingSpecificity": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // The tests match CSS, BibTeX and SQL as they are written, indentation
+      // and alignment included.
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "complexity": { "noAdjacentSpacesInRegex": "off" }
+        }
+      }
+    }
+  ],
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  // Formatting index.html or sorting its imports would change its inline
+  // scripts and break their CSP hashes.
+  "html": {
+    "formatter": { "enabled": false },
+    "assist": { "enabled": false }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}

@@ -3,9 +3,10 @@
  * js/app.js runs, so that tests can substitute fakes. Type-only: nothing here
  * is loaded by the page.
  */
+
+import type * as hyparquetModule from "hyparquet";
 import type * as maplibreglModule from "maplibre-gl";
 import type * as pmtilesModule from "pmtiles";
-import type * as hyparquetModule from "hyparquet";
 
 declare global {
   var maplibregl: typeof maplibreglModule;

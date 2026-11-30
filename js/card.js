@@ -1,13 +1,20 @@
 /* The glacier card: photo area, header, actions and the Overview and Hypsometry tabs. */
 
-import { ATTRIBUTE_COLUMNS, GROUP_TITLES, missingAttributes, nonEmpty, overviewRows, regionFullName } from "./columns.js";
+import {
+  ATTRIBUTE_COLUMNS,
+  GROUP_TITLES,
+  missingAttributes,
+  nonEmpty,
+  overviewRows,
+  regionFullName,
+} from "./columns.js";
 import { HYPSO_BAND_M } from "./config.js";
 import { renderHypsometry } from "./hypsometry.js";
 import { CARD_COLUMNS, readRow } from "./parquet.js";
 import { commonsThumb, esriCrop, findCropSource } from "./photo.js";
-import { mountStrip } from "./strip.js";
 import { regionOfId } from "./state.js";
-import { PHONE, closeButton, externalLink, h, icon, joined, popover, tablist } from "./ui.js";
+import { mountStrip } from "./strip.js";
+import { closeButton, externalLink, h, icon, joined, PHONE, popover, tablist } from "./ui.js";
 import { openViewer } from "./viewer.js";
 
 const TABS = [
@@ -33,7 +40,11 @@ function button(label, className, onClick, glyph) {
 export function infoButton(label, ...content) {
   const children = content.filter(Boolean);
   if (!children.length) return [null, null];
-  const button = h("button", { type: "button", class: "info", "aria-label": `About ${label}` }, icon("circle-question-mark"));
+  const button = h(
+    "button",
+    { type: "button", class: "info", "aria-label": `About ${label}` },
+    icon("circle-question-mark"),
+  );
   return [button, popover(button, "info-popover", ...children)];
 }
 
@@ -62,13 +73,20 @@ function settle(container) {
 
 /** The key numbers as tiles, each with its label and info button. */
 export function keyGrid(rows) {
-  return h("div", { class: "key-grid" }, rows.map((row) => {
-    const [info, popover] = infoButton(row.label, row.description);
-    return h("div", { class: "key-tile" },
-      h("div", { class: "row-label" }, row.label, info),
-      h("div", { class: "key-value" }, row.value),
-      popover);
-  }));
+  return h(
+    "div",
+    { class: "key-grid" },
+    rows.map((row) => {
+      const [info, popover] = infoButton(row.label, row.description);
+      return h(
+        "div",
+        { class: "key-tile" },
+        h("div", { class: "row-label" }, row.label, info),
+        h("div", { class: "key-value" }, row.value),
+        popover,
+      );
+    }),
+  );
 }
 
 /**
@@ -88,10 +106,13 @@ export function cardFrame(root, ctx, { label, className, body, onUseData, onZoom
   const useData = button("Use this data", "btn primary", onUseData, "database");
   /* The tour's Use this data step points here. */
   useData.dataset.tour = "use-data";
-  const actions = h("div", { class: "card-actions" },
+  const actions = h(
+    "div",
+    { class: "card-actions" },
     useData,
     button("Zoom to", "btn", onZoom, "scan-search"),
-    button("Share", "btn", (event) => ctx.onShare?.(event.currentTarget), "share-2"));
+    button("Share", "btn", (event) => ctx.onShare?.(event.currentTarget), "share-2"),
+  );
   const close = closeButton({ className: "card-close" });
   close.addEventListener("click", () => ctx.onClose?.());
   const inBand = [close, head, actions];
@@ -133,7 +154,8 @@ export function cardFrame(root, ctx, { label, className, body, onUseData, onZoom
 }
 
 /** A plain block in place of an imagery crop that failed. */
-export const placeholder = () => h("div", { class: "photo-placeholder", style: { background: "var(--image-placeholder)" } });
+export const placeholder = () =>
+  h("div", { class: "photo-placeholder", style: { background: "var(--image-placeholder)" } });
 
 /**
  * The credit of an Esri crop of `bbox` at `size` with `top` rows covered.
@@ -143,7 +165,8 @@ export const placeholder = () => h("div", { class: "photo-placeholder", style: {
 function imageryCredit(bbox, size, top) {
   const credit = photoCredit(IMAGERY_CREDIT);
   findCropSource(bbox, ...size, top).then((source) => {
-    if (source) credit.replaceChildren(...joined(["Esri", source.provider, source.date && `imaged ${source.date}`], ", "));
+    if (source)
+      credit.replaceChildren(...joined(["Esri", source.provider, source.date && `imaged ${source.date}`], ", "));
   });
   return credit;
 }
@@ -160,7 +183,8 @@ export function imageryItem(bbox, { key, crop = CROP, alt, onError }) {
   };
 }
 
-const link = (href, text) => (isHttp(href) ? h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text) : text);
+const link = (href, text) =>
+  isHttp(href) ? h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text) : text;
 
 /**
  * The strip item of a Commons photo. Its credit names the author, linked to
@@ -251,7 +275,8 @@ export function mountCard(root, ctx) {
   });
   const strip = mountStrip(photo, {
     label: "Glacier images",
-    onOpen: (index) => openViewer(viewerItems(), index, { onClose: (i) => strip.show(i), returnFocus: (i) => strip.buttonAt(i) }),
+    onOpen: (index) =>
+      openViewer(viewerItems(), index, { onClose: (i) => strip.show(i), returnFocus: (i) => strip.buttonAt(i) }),
   });
   const empty = placeholder();
 
@@ -309,11 +334,14 @@ export function mountCard(root, ctx) {
   /* A `more` row hides while `folded`: its group's "show more" is closed. */
   function renderRow(row, folded) {
     const [info, popover] = infoButton(row.label, row.description);
-    return h("div", { class: row.more ? "row more" : "row", hidden: Boolean(row.more && folded) },
+    return h(
+      "div",
+      { class: row.more ? "row more" : "row", hidden: Boolean(row.more && folded) },
       h("div", { class: "row-label" }, row.label),
       h("div", { class: "row-value" }, renderValue(row)),
       info,
-      popover);
+      popover,
+    );
   }
 
   function renderOverview() {
@@ -334,8 +362,12 @@ export function mountCard(root, ctx) {
         body.push(toggle);
       }
       if (group === "submission") {
-        const details = h("details", { class: "group group-submission", open: state.submissionOpen },
-          h("summary", {}, GROUP_TITLES[group]), body);
+        const details = h(
+          "details",
+          { class: "group group-submission", open: state.submissionOpen },
+          h("summary", {}, GROUP_TITLES[group]),
+          body,
+        );
         details.addEventListener("toggle", () => {
           state.submissionOpen = details.open;
         });
@@ -351,16 +383,24 @@ export function mountCard(root, ctx) {
    * thousandths, is about the data, not the chart, so it is not repeated here.
    */
   function hypsoCaption() {
-    return h("div", { class: "hypso-caption" }, `Share of the glacier's area in each ${HYPSO_BAND_M} m elevation band.`);
+    return h(
+      "div",
+      { class: "hypso-caption" },
+      `Share of the glacier's area in each ${HYPSO_BAND_M} m elevation band.`,
+    );
   }
 
   function renderHypso() {
     const { props, hypsoState } = current;
-    const usable = Array.isArray(props.hypso_permille) && props.hypso_permille.length > 0 && Number.isFinite(props.hypso_z0_m);
+    const usable =
+      Array.isArray(props.hypso_permille) && props.hypso_permille.length > 0 && Number.isFinite(props.hypso_z0_m);
     if (usable) {
       renderHypsometry(panels.hypsometry, props);
       panels.hypsometry.prepend(hypsoCaption());
-    } else panels.hypsometry.replaceChildren(h("p", { class: "muted" }, hypsoState === "done" ? "No hypsometry data." : "Loading…"));
+    } else
+      panels.hypsometry.replaceChildren(
+        h("p", { class: "muted" }, hypsoState === "done" ? "No hypsometry data." : "Loading…"),
+      );
   }
 
   function render() {
@@ -393,7 +433,16 @@ export function mountCard(root, ctx) {
     const { bbox, photos } = shownImages();
     strip.update([
       /* Keyed by glacier: a new glacier's crop is a new image, so the last one's never shows under its title. */
-      ...(bbox ? [imageryItem(bbox, { key: `imagery:${mine.rgiId}`, crop: ctx.crop, alt: IMAGERY_ALT, onError: cropFailedFor(mine) })] : []),
+      ...(bbox
+        ? [
+            imageryItem(bbox, {
+              key: `imagery:${mine.rgiId}`,
+              crop: ctx.crop,
+              alt: IMAGERY_ALT,
+              onError: cropFailedFor(mine),
+            }),
+          ]
+        : []),
       ...photos.map((p) => photoItem(p, { alt: photoAlt(), onError: photoFailedFor(mine, p) })),
     ]);
     if (mine.photos.cropFailed && !photos.length) photo.append(empty);
@@ -403,7 +452,10 @@ export function mountCard(root, ctx) {
   /** The viewer's items, in the strip's order. */
   function viewerItems() {
     const { bbox, photos } = shownImages();
-    return [...(bbox ? [imageryViewerItem(bbox, IMAGERY_ALT)] : []), ...photos.map((p) => photoViewerItem(p, photoAlt()))];
+    return [
+      ...(bbox ? [imageryViewerItem(bbox, IMAGERY_ALT)] : []),
+      ...photos.map((p) => photoViewerItem(p, photoAlt())),
+    ];
   }
 
   const cropFailedFor = (mine) => () => {

@@ -6,7 +6,7 @@
 
 import { GLACIERS, PREVIEWS } from "./previews.js";
 import { PALETTE, REGION_DASH } from "./styles.js";
-import { PHONE, closeButton, h, icon, inertAround, modal, svg } from "./ui.js";
+import { closeButton, h, icon, inertAround, modal, PHONE, svg } from "./ui.js";
 import { imageryUrl } from "./viewpreview.js";
 
 const BASES = {
@@ -26,7 +26,6 @@ const PREVIEW_PX = 48;
 const THUMB_PX = 192;
 /* How long the map rests before the base map pictures follow it. */
 const PREVIEW_DELAY_MS = 500;
-
 
 /* The land behind the previews, near Liberty's own. */
 const PREVIEW_LAND = "#eceff1";
@@ -56,18 +55,24 @@ function regionLines(d, level, color, width) {
   if (!d) return [];
   const [dash, gap] = REGION_DASH[level].map((n) => n * width * PREVIEW_DASH);
   const round = (n) => Math.round(n * 1000) / 1000;
-  return d.split("M").filter(Boolean).map((part) => {
-    const [x1, y1, x2, y2] = part.split(/[ L]/).map(Number);
-    const reach = Math.hypot(x2 - x1, y2 - y1) + width;
-    if (reach < 2 * dash + gap) return [`M${part}`, { ...line(color, width), "stroke-linecap": "square" }];
-    const count = Math.round((reach - dash) / (dash + gap));
-    const stretch = reach / (count * (dash + gap) + dash);
-    return [`M${part}`, {
-      ...line(color, width),
-      "stroke-linecap": "square",
-      "stroke-dasharray": `${round(dash * stretch - width)} ${round(gap * stretch + width)}`,
-    }];
-  });
+  return d
+    .split("M")
+    .filter(Boolean)
+    .map((part) => {
+      const [x1, y1, x2, y2] = part.split(/[ L]/).map(Number);
+      const reach = Math.hypot(x2 - x1, y2 - y1) + width;
+      if (reach < 2 * dash + gap) return [`M${part}`, { ...line(color, width), "stroke-linecap": "square" }];
+      const count = Math.round((reach - dash) / (dash + gap));
+      const stretch = reach / (count * (dash + gap) + dash);
+      return [
+        `M${part}`,
+        {
+          ...line(color, width),
+          "stroke-linecap": "square",
+          "stroke-dasharray": `${round(dash * stretch - width)} ${round(gap * stretch + width)}`,
+        },
+      ];
+    });
 }
 
 /** The paths each fixed preview draws, bottom first, as `[d, attributes]`. */
@@ -88,7 +93,10 @@ function previewPaths(name) {
       [centerlineMain, line(PALETTE.centerline, 1.5)],
     ];
   }
-  return [[GLACIERS, GLACIER_PAINT], [PREVIEWS.intersects.divide, line(PALETTE.divide, 1.25)]];
+  return [
+    [GLACIERS, GLACIER_PAINT],
+    [PREVIEWS.intersects.divide, line(PALETTE.divide, 1.25)],
+  ];
 }
 
 /** A small picture of what a toggle draws, in the map's colors, from js/previews.js. */
@@ -100,7 +108,9 @@ function preview(name) {
     { class: "layer-preview", viewBox: `0 0 ${PREVIEW_PX} ${PREVIEW_PX}`, "aria-hidden": "true" },
     svg("rect", { width: PREVIEW_PX, height: PREVIEW_PX, fill: PREVIEW_LAND }),
     /* A part with nothing in view is left out of js/previews.js. */
-    ...previewPaths(name).filter(([d]) => d).map(path),
+    ...previewPaths(name)
+      .filter(([d]) => d)
+      .map(path),
   );
 }
 
@@ -179,7 +189,10 @@ const swatch = (color = "transparent") =>
  *
  * @returns {{setBase(base: string): void, setLayers(set: Iterable<string>): void, attach(next: {map: any, standardPicture?: (px: number) => Promise<string | null>, backgrounds?: object}): void}}
  */
-export function mountLayers(root, { base, layers, onBase, onToggle, onPane, map = null, standardPicture = null, backgrounds = {} }) {
+export function mountLayers(
+  root,
+  { base, layers, onBase, onToggle, onPane, map = null, standardPicture = null, backgrounds = {} },
+) {
   const toggles = toggleButtons({ layers, onToggle });
   let current = base;
   const other = () => (current === "standard" ? "imagery" : "standard");
@@ -198,7 +211,12 @@ export function mountLayers(root, { base, layers, onBase, onToggle, onPane, map 
   /* The phone's pane: the base map tiles and the toggles, opened by a round button. */
   const tiles = Object.entries(BASES).map(([key, { label }]) => {
     const img = h("img", { src: pictureSrc(key), alt: "", width: 48, height: 48 });
-    const button = h("button", { type: "button", class: "base-tile" }, img, h("span", { class: "layer-name", dataset: { label } }, label));
+    const button = h(
+      "button",
+      { type: "button", class: "base-tile" },
+      img,
+      h("span", { class: "layer-name", dataset: { label } }, label),
+    );
     button.addEventListener("click", () => {
       current = key;
       syncBase();
@@ -216,18 +234,30 @@ export function mountLayers(root, { base, layers, onBase, onToggle, onPane, map 
       "section",
       { class: "pane-section" },
       h("div", { class: "pane-header" }, h("h3", {}, "Map type"), close),
-      h("div", { class: "tile-row" }, tiles.map((t) => t.button)),
+      h(
+        "div",
+        { class: "tile-row" },
+        tiles.map((t) => t.button),
+      ),
     ),
     h("section", { class: "pane-section" }, h("h3", {}, "RGI layers"), paneToggles),
   );
-  const openPane = h("button", { type: "button", class: "round-button layers-open", "aria-label": "Layers", dataset: { tour: "layers-phone" } }, icon("layers-2"));
+  const openPane = h(
+    "button",
+    { type: "button", class: "round-button layers-open", "aria-label": "Layers", dataset: { tour: "layers-phone" } },
+    icon("layers-2"),
+  );
 
   /* The desktop's control: the other base map's picture, and a drawer of toggles beside it. */
   const image = h("img", { alt: "", width: 96, height: 96 });
   const badge = h("span", { class: "layers-badge" }, icon("layers-2"), "Layers");
   /* Closed, the picture says "Layers"; open, it names the map a click swaps to. */
   const caption = h("span", { class: "layers-caption" });
-  const thumb = h("button", { type: "button", class: "layers-thumb", dataset: { tour: "layers-desktop" } }, h("span", { class: "layers-picture" }, image, badge, caption));
+  const thumb = h(
+    "button",
+    { type: "button", class: "layers-thumb", dataset: { tour: "layers-desktop" } },
+    h("span", { class: "layers-picture" }, image, badge, caption),
+  );
   const drawer = h("div", { class: "layers-drawer" });
   /* The panel stays in the page to slide open; it is inert while closed. */
   const panel = h("div", { class: "layers-panel" }, drawer);
@@ -251,9 +281,10 @@ export function mountLayers(root, { base, layers, onBase, onToggle, onPane, map 
       picturesBehind.delete(key);
       pictureOf[key]().then((url) => {
         /* The image may show the other base map by now. */
-        if (url && pictureImage(key) === img) swapImage(img, url, (loaded) => {
-          latest[key] = loaded;
-        });
+        if (url && pictureImage(key) === img)
+          swapImage(img, url, (loaded) => {
+            latest[key] = loaded;
+          });
       });
     }
   }
@@ -352,7 +383,7 @@ export function mountLayers(root, { base, layers, onBase, onToggle, onPane, map 
   });
   /* A click from the keyboard has no press of its own, and detail 0. */
   thumb.addEventListener("click", (event) => {
-    const wasOpen = event.detail === 0 ? isOpen() : openAtPress ?? isOpen();
+    const wasOpen = event.detail === 0 ? isOpen() : (openAtPress ?? isOpen());
     openAtPress = null;
     if (!wasOpen) {
       setOpen(true);
@@ -429,7 +460,11 @@ export function mountLayers(root, { base, layers, onBase, onToggle, onPane, map 
 export function mountTerrain(root, { on, onChange }) {
   let state = false;
 
-  const button = h("button", { type: "button", class: "terrain-btn", "aria-label": "3D terrain", title: "3D terrain" }, "3D");
+  const button = h(
+    "button",
+    { type: "button", class: "terrain-btn", "aria-label": "3D terrain", title: "3D terrain" },
+    "3D",
+  );
   root.append(button);
 
   const apply = (next) => {
@@ -471,7 +506,11 @@ export function mountZoom(root, rgiMap) {
  * @returns {HTMLElement}
  */
 export function mountLocate(root, { onLocate }) {
-  const button = h("button", { type: "button", class: "locate-btn", "aria-label": "Show my location", title: "Show my location" }, icon("locate-fixed"));
+  const button = h(
+    "button",
+    { type: "button", class: "locate-btn", "aria-label": "Show my location", title: "Show my location" },
+    icon("locate-fixed"),
+  );
   button.addEventListener("click", onLocate);
   root.append(button);
   return button;

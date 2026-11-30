@@ -55,7 +55,15 @@ export const DIVIDE_WIDTH = { standard: byZoom(1.5, 0.75), imagery: byZoom(2, 1)
 
 const MAIN = ["get", "is_main"];
 /** A centerline width: `main` px for a main centerline from zoom 12, half that at zoom 8, and half for the others. */
-const centerlineWidth = (main) => ["interpolate", ["linear"], ["zoom"], 8, ["case", MAIN, main / 2, main / 4], 12, ["case", MAIN, main, main / 2]];
+const centerlineWidth = (main) => [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  8,
+  ["case", MAIN, main / 2, main / 4],
+  12,
+  ["case", MAIN, main, main / 2],
+];
 export const CENTERLINE_WIDTH = { standard: centerlineWidth(1.5), imagery: centerlineWidth(2) };
 
 /**
@@ -66,16 +74,16 @@ export const BASE_PAINT = {
   standard: {
     "glaciers-fill": { "fill-opacity": 1 },
     "glaciers-outline": { "line-color": PALETTE.glacierOutline, "line-width": OUTLINE_WIDTH.standard },
-    "intersects": { "line-color": PALETTE.divide, "line-width": DIVIDE_WIDTH.standard },
-    "centerlines": { "line-color": PALETTE.centerline, "line-width": CENTERLINE_WIDTH.standard },
+    intersects: { "line-color": PALETTE.divide, "line-width": DIVIDE_WIDTH.standard },
+    centerlines: { "line-color": PALETTE.centerline, "line-width": CENTERLINE_WIDTH.standard },
     "regions-outline-1": { "line-color": PALETTE.region1 },
     "regions-outline-2": { "line-color": PALETTE.region2 },
   },
   imagery: {
     "glaciers-fill": { "fill-opacity": 0 },
     "glaciers-outline": { "line-color": PALETTE.glacierOutline, "line-width": OUTLINE_WIDTH.imagery },
-    "intersects": { "line-color": PALETTE.divideOnImagery, "line-width": DIVIDE_WIDTH.imagery },
-    "centerlines": { "line-color": PALETTE.centerlineOnImagery, "line-width": CENTERLINE_WIDTH.imagery },
+    intersects: { "line-color": PALETTE.divideOnImagery, "line-width": DIVIDE_WIDTH.imagery },
+    centerlines: { "line-color": PALETTE.centerlineOnImagery, "line-width": CENTERLINE_WIDTH.imagery },
     "regions-outline-1": { "line-color": PALETTE.region1OnImagery },
     "regions-outline-2": { "line-color": PALETTE.region2OnImagery },
   },
@@ -171,7 +179,12 @@ export function rgiStyle(pmtilesUrl) {
           "symbol-placement": "line-center",
           "symbol-sort-key": ["-", ["get", "area_km2"]],
         },
-        paint: label({ "text-color": PALETTE.glacierLabel, "text-halo-color": PALETTE.waterHalo, "text-halo-width": 1.5, "text-halo-blur": 0 }),
+        paint: label({
+          "text-color": PALETTE.glacierLabel,
+          "text-halo-color": PALETTE.waterHalo,
+          "text-halo-width": 1.5,
+          "text-halo-blur": 0,
+        }),
       }),
     ],
   };

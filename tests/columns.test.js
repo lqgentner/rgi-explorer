@@ -3,29 +3,66 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadPage, load } from "./helpers/browser.js";
+import { load, loadPage } from "./helpers/browser.js";
 import { fixtureCatalog } from "./helpers/served.js";
 
 await loadPage();
 const { loadCatalog } = await load("js/catalog.js");
-const { ATTRIBUTE_COLUMNS, DISPLAY, GROUP_TITLES, complexRows, formatArea, formatCoord, formatDate, formatInt, overviewRows } =
-  await load("js/columns.js");
+const {
+  ATTRIBUTE_COLUMNS,
+  DISPLAY,
+  GROUP_TITLES,
+  complexRows,
+  formatArea,
+  formatCoord,
+  formatDate,
+  formatInt,
+  overviewRows,
+} = await load("js/columns.js");
 
 const catalog = await fixtureCatalog(loadCatalog);
 const columns = catalog.columns;
 
 const ALETSCH = {
-  rgi_id: "RGI2000-v7.0-G-11-02596", o1region: "11", o2region: "11-01", glims_id: "G008032E46504N",
-  anlys_id: 753957, subm_id: 731, src_date: new Date(Date.UTC(2003, 7, 13)), cenlon: 7.972367555085556,
-  cenlat: 46.480362, utm_zone: 32, area_km2: 81.78146453981194, primeclass: 0, conn_lvl: 0, surge_type: 0,
-  term_type: 9, glac_name: "GROSSER ALETSCH GLETSCHER", is_rgi6: false, termlon: 8.024125568430303,
-  termlat: 46.39832730515637, zmin_m: 1578.3491, zmax_m: 4091.6558, zmed_m: 3152.1602, zmean_m: 3053.717,
-  slope_deg: 15.236502, aspect_deg: 141.48456, aspect_sec: 4, dem_source: "COPDEM90", lmax_m: 22911,
-  display_name: "Grosser Aletsch Gletscher", complex_id: "RGI2000-v7.0-C-11-01323",
-  rgi6_links: [{ rgi6_id: "RGI60-11.01450" }], subm_n_outlines: 4034,
-  subm_anlys_time: new Date(Date.UTC(2021, 8, 1)), subm_release_dt: new Date(Date.UTC(2021, 9, 9, 9)),
-  subm_proc_desc: "Semi-automated.", subm_chief_affl: "University of Zurich-Irchel",
-  subm_submitters: "Paul, Frank", subm_analysts: "Frey, Holger", subm_rc_id: 30,
+  rgi_id: "RGI2000-v7.0-G-11-02596",
+  o1region: "11",
+  o2region: "11-01",
+  glims_id: "G008032E46504N",
+  anlys_id: 753957,
+  subm_id: 731,
+  src_date: new Date(Date.UTC(2003, 7, 13)),
+  cenlon: 7.972367555085556,
+  cenlat: 46.480362,
+  utm_zone: 32,
+  area_km2: 81.78146453981194,
+  primeclass: 0,
+  conn_lvl: 0,
+  surge_type: 0,
+  term_type: 9,
+  glac_name: "GROSSER ALETSCH GLETSCHER",
+  is_rgi6: false,
+  termlon: 8.024125568430303,
+  termlat: 46.39832730515637,
+  zmin_m: 1578.3491,
+  zmax_m: 4091.6558,
+  zmed_m: 3152.1602,
+  zmean_m: 3053.717,
+  slope_deg: 15.236502,
+  aspect_deg: 141.48456,
+  aspect_sec: 4,
+  dem_source: "COPDEM90",
+  lmax_m: 22911,
+  display_name: "Grosser Aletsch Gletscher",
+  complex_id: "RGI2000-v7.0-C-11-01323",
+  rgi6_links: [{ rgi6_id: "RGI60-11.01450" }],
+  subm_n_outlines: 4034,
+  subm_anlys_time: new Date(Date.UTC(2021, 8, 1)),
+  subm_release_dt: new Date(Date.UTC(2021, 9, 9, 9)),
+  subm_proc_desc: "Semi-automated.",
+  subm_chief_affl: "University of Zurich-Irchel",
+  subm_submitters: "Paul, Frank",
+  subm_analysts: "Frey, Holger",
+  subm_rc_id: 30,
 };
 const regions = [
   { level: 1, o1region: "11", o2region: null, full_name: "Central Europe" },
@@ -60,17 +97,26 @@ test("a code missing from the classes shows the raw value", () => {
 });
 
 test("group order puts Classification just above Submission", () => {
-  assert.deepEqual(overviewRows(ALETSCH, columns, regions).map((g) => g.group),
-    ["key", "location", "outline", "classification", "submission"]);
+  assert.deepEqual(
+    overviewRows(ALETSCH, columns, regions).map((g) => g.group),
+    ["key", "location", "outline", "classification", "submission"],
+  );
   assert.equal(GROUP_TITLES.classification, "Classification");
 });
 
 test("key numbers use the formats", () => {
   const key = group(ALETSCH, "key");
-  assert.deepEqual(key.map((r) => [r.label, r.value]), [
-    ["Area", "81.8 km²"], ["Length", "22,911 m"], ["Mean slope", "15.2°"],
-    ["Min elevation", "1,578 m"], ["Median elevation", "3,152 m"], ["Max elevation", "4,092 m"],
-  ]);
+  assert.deepEqual(
+    key.map((r) => [r.label, r.value]),
+    [
+      ["Area", "81.8 km²"],
+      ["Length", "22,911 m"],
+      ["Mean slope", "15.2°"],
+      ["Min elevation", "1,578 m"],
+      ["Median elevation", "3,152 m"],
+      ["Max elevation", "4,092 m"],
+    ],
+  );
 });
 
 test("a missing key number shows a dash and other missing rows are hidden", () => {
@@ -126,7 +172,10 @@ test("location shows codes with names and the points", () => {
 });
 
 test("outline links the complex and the GLIMS page", () => {
-  assert.deepEqual(row(ALETSCH, "outline", "Glacier complex").action, { type: "complex", id: "RGI2000-v7.0-C-11-01323" });
+  assert.deepEqual(row(ALETSCH, "outline", "Glacier complex").action, {
+    type: "complex",
+    id: "RGI2000-v7.0-C-11-01323",
+  });
   const glims = row(ALETSCH, "outline", "GLIMS ID");
   assert.equal(glims.value, "G008032E46504N");
   assert.equal(glims.link, "https://www.glims.org/maps/info.html?anlys_id=753957");
@@ -142,7 +191,13 @@ test("GLIMS ID without anlys_id is plain text", () => {
 
 test("RGI 6.0 overlaps list each rgi6_id", () => {
   const links = [{ rgi6_id: "A" }, { rgi6_id: "B" }, { rgi6_id: "C" }, { rgi6_id: "D" }, { rgi6_id: "E" }];
-  assert.deepEqual(row({ ...ALETSCH, rgi6_links: links }, "outline", "RGI 6.0 overlaps").list, ["A", "B", "C", "D", "E"]);
+  assert.deepEqual(row({ ...ALETSCH, rgi6_links: links }, "outline", "RGI 6.0 overlaps").list, [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+  ]);
   assert.equal(row({ ...ALETSCH, rgi6_links: undefined }, "outline", "RGI 6.0 overlaps"), undefined);
 });
 
@@ -158,7 +213,10 @@ test("aspect shows the sector and the degrees", () => {
 
 test("the IDs sit behind show more", () => {
   const rows = group(ALETSCH, "submission");
-  assert.deepEqual(rows.filter((r) => r.more).map((r) => r.label), ["Analysis ID", "Submission ID", "Regional center ID"]);
+  assert.deepEqual(
+    rows.filter((r) => r.more).map((r) => r.label),
+    ["Analysis ID", "Submission ID", "Regional center ID"],
+  );
   assert.equal(rows.find((r) => r.label === "Release date").value, "2021-10-09");
 });
 
@@ -168,24 +226,49 @@ test("rows carry the column description verbatim", () => {
 });
 
 const COMPLEX = {
-  rgi_id: "RGI2000-v7.0-C-11-01323", o1region: "11", o2region: "11-01", cenlon: 7.97, cenlat: 46.48,
-  utm_zone: 32, area_km2: 83.28, glacier_ids: ["RGI2000-v7.0-G-11-00003", "RGI2000-v7.0-G-11-02596"],
+  rgi_id: "RGI2000-v7.0-C-11-01323",
+  o1region: "11",
+  o2region: "11-01",
+  cenlon: 7.97,
+  cenlat: 46.48,
+  utm_zone: 32,
+  area_km2: 83.28,
+  glacier_ids: ["RGI2000-v7.0-G-11-00003", "RGI2000-v7.0-G-11-02596"],
 };
 
 test("a complex shows its area and glacier count as key numbers, then the glacier card's location rows", () => {
   const groups = complexRows(COMPLEX, catalog.complexColumns, regions);
   const pairs = (group) => groups.find((g) => g.group === group).rows.map((r) => [r.label, r.value]);
-  assert.deepEqual(groups.map((g) => g.group), ["key", "location"]);
-  assert.deepEqual(pairs("key"), [["Area", "83.3 km²"], ["Glaciers", "2"]]);
-  assert.deepEqual(pairs("location"), [
-    ["Region", "11 · Central Europe"],
-    ["Subregion", "11-01 · Alps"],
-    ["Central point", "46.4800° N, 7.9700° E"],
-    ["UTM zone", "32"],
-  ], "no terminus: a complex has none");
+  assert.deepEqual(
+    groups.map((g) => g.group),
+    ["key", "location"],
+  );
+  assert.deepEqual(pairs("key"), [
+    ["Area", "83.3 km²"],
+    ["Glaciers", "2"],
+  ]);
+  assert.deepEqual(
+    pairs("location"),
+    [
+      ["Region", "11 · Central Europe"],
+      ["Subregion", "11-01 · Alps"],
+      ["Central point", "46.4800° N, 7.9700° E"],
+      ["UTM zone", "32"],
+    ],
+    "no terminus: a complex has none",
+  );
   const glaciers = groups[0].rows.find((r) => r.label === "Glaciers");
   assert.match(glaciers.description, /rgi_id of every glacier/);
   const bare = complexRows({ rgi_id: COMPLEX.rgi_id }, catalog.complexColumns, regions);
-  assert.deepEqual(bare.map((g) => g.rows.map((r) => [r.label, r.value])), [[["Area", "—"], ["Glaciers", "—"]], []],
-    "key numbers without a value show a dash, as the glacier card's do");
+  assert.deepEqual(
+    bare.map((g) => g.rows.map((r) => [r.label, r.value])),
+    [
+      [
+        ["Area", "—"],
+        ["Glaciers", "—"],
+      ],
+      [],
+    ],
+    "key numbers without a value show a dash, as the glacier card's do",
+  );
 });

@@ -22,7 +22,10 @@ const WORD_BREAK = /[\s\-'’]/;
 
 /** A lowercase form of text without accents, for comparing names. */
 export function fold(text) {
-  return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase();
 }
 
 /**
@@ -34,7 +37,8 @@ export function parseIds(q) {
   const match = ID_PATTERN.exec(q.trim());
   if (!match) return { glacier: null, complex: null };
   const [, letter, code, number] = match;
-  const id = (product) => (!letter || letter.toUpperCase() === product ? `RGI2000-v7.0-${product}-${code}-${number}` : null);
+  const id = (product) =>
+    !letter || letter.toUpperCase() === product ? `RGI2000-v7.0-${product}-${code}-${number}` : null;
   return { glacier: id("G"), complex: id("C") };
 }
 
@@ -128,7 +132,7 @@ export function searchGlaciers(index, q, limit = 8) {
   if (scored.length < limit) {
     const [found, , order] = index.fuzzy.search(folded, needle, false, RANK_LIMIT);
     const ranked = (order ? order.map((k) => found[k]) : (found ?? [])).filter((i) => !seen.has(i));
-    ranked.forEach((i, rank) => scored.push([i, (SCORE.fuzzy * (ranked.length - rank)) / ranked.length]));
+    for (const [rank, i] of ranked.entries()) scored.push([i, (SCORE.fuzzy * (ranked.length - rank)) / ranked.length]);
   }
 
   scored.sort((a, b) => b[1] - a[1]);

@@ -64,7 +64,9 @@ test("only the shown image asks for its large file, once", async () => {
 
 test("the large file replaces the thumbnail, a null keeps it, and no thumb waits empty", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   const { list } = items();
   list[0].large = () => gate;
   openViewer(list, 0, {});
@@ -174,7 +176,11 @@ test("the phone's background is one blurred layer that stays put and follows the
   const layers = [...dialog().querySelectorAll("img.viewer-backdrop")];
   assert.equal(layers.length, 2, "two layers, to cross-fade");
   for (const layer of layers) {
-    assert.equal(dialog().querySelector(".viewer-track").contains(layer), false, "not in the track, so a swipe does not move it");
+    assert.equal(
+      dialog().querySelector(".viewer-track").contains(layer),
+      false,
+      "not in the track, so a swipe does not move it",
+    );
     assert.equal(layer.getAttribute("aria-hidden"), "true");
   }
   const shown = () => dialog().querySelectorAll("img.viewer-backdrop.on");
@@ -196,7 +202,11 @@ test("the phone's background is one blurred layer that stays put and follows the
   assert.equal(shown().length, 1);
   assert.notEqual(shown()[0], before, "the other layer fades in");
   assert.equal(shown()[0].getAttribute("src"), "https://thumb/2.jpg");
-  assert.equal(shown()[0].nextElementSibling, dialog().querySelector(".viewer-track"), "the incoming layer lies on top");
+  assert.equal(
+    shown()[0].nextElementSibling,
+    dialog().querySelector(".viewer-track"),
+    "the incoming layer lies on top",
+  );
   closeIfOpen();
 });
 
@@ -212,7 +222,8 @@ test("an arrow's smooth scroll does not flip the counter back on its way, and a 
   openViewer(list, 0, {});
   const track = dialog().querySelector(".viewer-track");
   const slides = [...track.querySelectorAll(".viewer-slide")];
-  slides.forEach((slide, i) => Object.defineProperty(slide, "offsetLeft", { configurable: true, get: () => i * 140 }));
+  for (const [i, slide] of slides.entries())
+    Object.defineProperty(slide, "offsetLeft", { configurable: true, get: () => i * 140 });
   Object.defineProperty(track, "clientWidth", { configurable: true, get: () => 100 });
   const scroll = (left) => {
     track.scrollLeft = left;
@@ -246,9 +257,14 @@ test("on the desktop the stand-in is drawn at the large file's size: the image t
   const stage = current().querySelector(".viewer-stage");
   assert.ok(Math.abs(Number(stage.style.getPropertyValue("--ar")) - 640 / 427) < 1e-6);
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  const rule = (sel) => [...css.matchAll(new RegExp(`(^|\\n)\\s*${sel}\\s*{([^}]*)}`, "g"))].map((m) => m[2]).join("\n");
+  const rule = (sel) =>
+    [...css.matchAll(new RegExp(`(^|\\n)\\s*${sel}\\s*{([^}]*)}`, "g"))].map((m) => m[2]).join("\n");
   assert.match(rule("\\.viewer-stage"), /container-type:\s*size/);
-  assert.match(rule("\\.viewer-image"), /width:\s*min\(100cqw,\s*100cqh \* var\(--ar\)\)/, "as large as fits, whatever file is in it");
+  assert.match(
+    rule("\\.viewer-image"),
+    /width:\s*min\(100cqw,\s*100cqh \* var\(--ar\)\)/,
+    "as large as fits, whatever file is in it",
+  );
   closeIfOpen();
 });
 
@@ -286,7 +302,11 @@ test("the neighbours show their thumbnails at once, so a swipe never reveals an 
   assert.equal(images[0].getAttribute("src"), null, "not a neighbour, and with no thumbnail besides");
   assert.deepEqual(calls.large, [2], "the neighbours' large files still wait");
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(css, /\.viewer-image:not\(\[src\]\)\s*{[^}]*visibility:\s*hidden/, "an image with nothing yet shows nothing");
+  assert.match(
+    css,
+    /\.viewer-image:not\(\[src\]\)\s*{[^}]*visibility:\s*hidden/,
+    "an image with nothing yet shows nothing",
+  );
   closeIfOpen();
 });
 
@@ -305,7 +325,8 @@ test("a swipe makes the slide nearest the track's left edge current, whatever th
   const track = dialog().querySelector(".viewer-track");
   const slides = [...track.querySelectorAll(".viewer-slide")];
   /* 100px slides with a 40px gap: slide i starts at 140 i. */
-  slides.forEach((slide, i) => Object.defineProperty(slide, "offsetLeft", { configurable: true, get: () => i * 140 }));
+  for (const [i, slide] of slides.entries())
+    Object.defineProperty(slide, "offsetLeft", { configurable: true, get: () => i * 140 });
   Object.defineProperty(track, "clientWidth", { configurable: true, get: () => 100 });
   track.scrollLeft = 280;
   track.dispatchEvent(new window.Event("scroll"));
@@ -321,11 +342,16 @@ test("on the phone the slides have a gap, so the blur shows between images while
 
 test("the layer pane and the dialog share the light scrim, and the desktop viewer has the strong one", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  const rule = (sel) => [...css.matchAll(new RegExp(`(^|\\n)\\s*${sel}\\s*{([^}]*)}`, "g"))].map((m) => m[2]).join("\n");
+  const rule = (sel) =>
+    [...css.matchAll(new RegExp(`(^|\\n)\\s*${sel}\\s*{([^}]*)}`, "g"))].map((m) => m[2]).join("\n");
   assert.match(css, /--scrim:\s*rgb\(20 35 43 \/ 40%\)/);
   assert.match(css, /--scrim-strong:\s*rgb\(20 35 43 \/ 80%\)/);
   assert.match(rule("\\.layers-scrim"), /background:\s*var\(--scrim\)/);
-  assert.match(rule("dialog\\.modal::backdrop"), /background:\s*var\(--scrim\)/, "Use this data and the privacy note share it");
+  assert.match(
+    rule("dialog\\.modal::backdrop"),
+    /background:\s*var\(--scrim\)/,
+    "Use this data and the privacy note share it",
+  );
   assert.match(rule("dialog\\.viewer"), /background:\s*var\(--scrim-strong\)/, "the full-screen dialog is the scrim");
   const phone = [...css.matchAll(/@media \(max-width: 640px\)\s*{([\s\S]*?)\n}/g)].map((m) => m[1]).join("\n");
   assert.match(phone, /\.viewer-backdrop\s*{[^}]*filter:\s*blur\(/);
@@ -350,7 +376,11 @@ test("closing hands focus to returnFocus(index) without scrolling, after onClose
   document.body.append(target);
   const options = [];
   const real = target.focus.bind(target);
-  target.focus = (opts) => { options.push(opts); order.push("focus"); real(opts); };
+  target.focus = (opts) => {
+    options.push(opts);
+    order.push("focus");
+    real(opts);
+  };
   const { list } = items();
   openViewer(list, 0, { onClose: (i) => order.push(`close ${i}`), returnFocus: (i) => (i === 1 ? target : null) });
   key(dialog(), "ArrowRight");
@@ -370,10 +400,18 @@ test("an image of known shape has a placeholder of that shape at once, so a swip
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const before = /(^|\n)\.viewer-stage::before\s*{([^}]*)}/.exec(css)?.[2] ?? "";
   assert.match(before, /aspect-ratio:\s*var\(--ar\)/);
-  assert.match(before, /width:\s*min\(100cqw,\s*100cqh \* var\(--ar\)\)/, "the image's own size, so the image covers it exactly");
+  assert.match(
+    before,
+    /width:\s*min\(100cqw,\s*100cqh \* var\(--ar\)\)/,
+    "the image's own size, so the image covers it exactly",
+  );
   assert.match(before, /background:/);
   assert.match(css, /\.viewer-image\s*{[^}]*grid-area:\s*1 \/ 1/);
   const phone = [...css.matchAll(/@media \(max-width: 640px\)\s*{([\s\S]*?)\n}/g)].map((m) => m[1]).join("\n");
-  assert.doesNotMatch(phone, /\.viewer-image\s*{[^}]*width:\s*100%/, "the phone sizes its image as the desktop does, so the placeholder matches it");
+  assert.doesNotMatch(
+    phone,
+    /\.viewer-image\s*{[^}]*width:\s*100%/,
+    "the phone sizes its image as the desktop does, so the placeholder matches it",
+  );
   closeIfOpen();
 });
