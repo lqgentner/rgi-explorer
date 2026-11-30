@@ -342,17 +342,28 @@ test("the card column rises above the status line and the search above the card"
   assert.match(css, /#card\s*{[^}]*scrollbar-gutter:\s*stable/);
 });
 
-test("the sidebar's scrollbar gutter is clear, so the map shows there and only the thumb floats over it", () => {
+test("the sidebar's scrollbar gutter is part of the white sheet, with a dark grey thumb that fills it", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const sidebar = /\n#card \{([^}]*)\}/.exec(css)[1];
-  assert.doesNotMatch(sidebar, /background|box-shadow/, "a white scroller paints its gutter white");
-  assert.match(sidebar, /scrollbar-color: var\(--muted\) transparent;/, "a dark grey thumb");
+  assert.match(sidebar, /background: var\(--surface\);/, "a classic scrollbar's gutter is white, not a strip of map");
+  assert.doesNotMatch(sidebar, /box-shadow/, "the scroller clips its own shadow");
+  assert.doesNotMatch(sidebar, /scrollbar-(width|color)/, "either standard property turns ::-webkit-scrollbar off");
+  assert.doesNotMatch(css, /(html|body|:root|#sidebar)\s*\{[^}]*scrollbar-color/, "nor may an ancestor pass scrollbar-color down");
+  const desktop = /\n@media \(min-width: 641px\) \{\n  #card::-webkit-scrollbar \{\s*width: 8px;\s*\}([\s\S]*?)\n\}/.exec(css);
+  assert.ok(desktop, "on the desktop Chrome and Safari draw an 8 px bar");
+  assert.match(desktop[1], /#card::-webkit-scrollbar-track \{\s*background: var\(--surface\);/);
+  assert.match(desktop[1], /#card::-webkit-scrollbar-thumb \{\s*border-radius: 4px;\s*background: var\(--muted\);/, "a dark grey thumb filling the gutter");
+  assert.match(
+    css,
+    /@supports not selector\(::-webkit-scrollbar\) \{\s*#card \{\s*scrollbar-color: var\(--muted\) var\(--surface\);\s*\}/,
+    "Firefox gets the standard bar at its full width, not thin",
+  );
   const panel = /\n#card > \.card \{([^}]*)\}/.exec(css)[1];
   assert.match(panel, /background: var\(--surface\);/);
   assert.doesNotMatch(panel, /box-shadow/, "the scroller clips its children's shadows");
   const shadow = /\n  #sidebar::after \{([^}]*)\}/.exec(css)[1];
   assert.match(shadow, /position: fixed;/);
-  assert.match(shadow, /width: var\(--card-w\);/, "the white panel's width, so the shadow falls into the gutter");
+  assert.match(shadow, /width: var\(--sidebar-w\);/, "the white sheet with its gutter, so the shadow falls past the scrollbar");
   assert.match(shadow, /box-shadow: var\(--shadow\);/);
   assert.match(shadow, /z-index: 2;/, "under the sidebar's 3");
   assert.match(shadow, /transition: translate var\(--slide\);/);

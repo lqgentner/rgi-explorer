@@ -1626,7 +1626,7 @@ body:has(#search.fullscreen) .welcome {
     content: "";
     position: fixed;
     inset: 0 auto 0 0;
-    width: var(--card-w);
+    width: var(--sidebar-w);
     z-index: 10;
     box-sizing: border-box;
     border: 3px solid var(--ring);
@@ -1653,11 +1653,44 @@ body:has(#search.fullscreen) .welcome {
   overflow-y: auto;
   scrollbar-gutter: stable;
   /*
-   * The scroller itself is clear, so its gutter shows the map and only the
-   * thumb floats there; the panel inside, --card-w wide, is the white sheet.
-   * The scroller would clip a shadow on the panel: #sidebar::after casts it.
+   * The gutter is part of the white sheet, not a strip of map. The scroller
+   * would clip a shadow on the panel: #sidebar::after casts it.
    */
-  scrollbar-color: var(--muted) transparent;
+  background: var(--surface);
+}
+
+/*
+ * The standard scrollbar properties leave a margin around the thumb, so on the
+ * desktop Chrome and Safari draw it as a bar that fills its 8 px gutter. Either
+ * standard property, inherited too, turns these pseudo-elements off, so only
+ * browsers without them, Firefox, get the standard bar, at its full width:
+ * thin draws its thumb narrower than the others' 8 px.
+ */
+@media (min-width: 641px) {
+  #card::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  #card::-webkit-scrollbar-track {
+    background: var(--surface);
+  }
+
+  #card::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: var(--muted);
+  }
+}
+
+@media (hover: hover) {
+  #card::-webkit-scrollbar-thumb:hover {
+    background: var(--text);
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  #card {
+    scrollbar-color: var(--muted) var(--surface);
+  }
 }
 
 #card > .card {
@@ -1683,7 +1716,7 @@ body:has(#search.fullscreen) .welcome {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 2;
-    width: var(--card-w);
+    width: var(--sidebar-w);
     box-shadow: var(--shadow);
     pointer-events: none;
     transition: translate var(--slide);
