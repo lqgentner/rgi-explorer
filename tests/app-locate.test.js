@@ -40,7 +40,11 @@ test("MapLibre's geolocate control finds the reader once, with the GPS, and draw
   click(button());
   assert.equal(geolocate().triggers, 1);
   const { padding } = geolocate().options.fitBoundsOptions;
-  assert.deepEqual(padding, { top: 24, right: 24, bottom: 24, left: 24 }, "the fit leaves room, as the page's own fits do");
+  assert.deepEqual(
+    padding,
+    { top: 24, right: 24, bottom: 24, left: 24 },
+    "the fit leaves room, as the page's own fits do",
+  );
   assert.equal(geolocate().options.fitBoundsOptions.maxZoom, 15);
 });
 

@@ -7,11 +7,9 @@ export const ESRI_TILES =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 /* Which of World Imagery's tiles exist, per level, in blocks: see js/imagery.js. */
 export const ESRI_TILEMAP = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap";
-export const ESRI_EXPORT =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export";
+export const ESRI_EXPORT = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export";
 /* The imagery's source and date at a point, for the card's crop. */
-export const ESRI_IDENTIFY =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify";
+export const ESRI_IDENTIFY = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify";
 /* Who contributed World Imagery where, for the credits; Esri's own SDKs read it. */
 export const ESRI_ATTRIBUTION = "https://static.arcgis.com/attribution/World_Imagery";
 export const TERRAIN_TILEJSON = "https://tiles.mapterhorn.com/tilejson.json";
@@ -64,10 +62,19 @@ export const SAMPLE_GLACIER = "RGI2000-v7.0-G-17-04760";
 
 /* A rough latitude for each time zone area; South American zones share "America/". */
 const AREA_LAT = {
-  Africa: 5, America: 35, Antarctica: -75, Arctic: 75, Asia: 30, Atlantic: 45,
-  Australia: -25, Europe: 48, Indian: -15, Pacific: -15,
+  Africa: 5,
+  America: 35,
+  Antarctica: -75,
+  Arctic: 75,
+  Asia: 30,
+  Atlantic: 45,
+  Australia: -25,
+  Europe: 48,
+  Indian: -15,
+  Pacific: -15,
 };
-const SOUTH_AMERICA = /^America\/(Argentina|Sao_Paulo|Santiago|Punta_Arenas|Lima|Bogota|Caracas|La_Paz|Montevideo|Asuncion|Guayaquil|Manaus|Belem|Fortaleza|Recife|Bahia|Cuiaba|Campo_Grande|Porto_Velho|Rio_Branco|Paramaribo|Cayenne|Guyana)/;
+const SOUTH_AMERICA =
+  /^America\/(Argentina|Sao_Paulo|Santiago|Punta_Arenas|Lima|Bogota|Caracas|La_Paz|Montevideo|Asuncion|Guayaquil|Manaus|Belem|Fortaleza|Recife|Bahia|Cuiaba|Campo_Grande|Porto_Velho|Rio_Branco|Paramaribo|Cayenne|Guyana)/;
 
 /**
  * The opening view turned toward a time zone: its area's latitude and the

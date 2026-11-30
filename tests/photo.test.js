@@ -4,11 +4,21 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 
-import { loadPage, load, settle } from "./helpers/browser.js";
+import { load, loadPage, settle } from "./helpers/browser.js";
 
 const { document, window } = await loadPage();
-const { sparqlQuery, pointInRings, pickFiles, commonsCredits, commonsThumb, categoryFiles, esriCrop, cropSourceUrl, imagerySource, findPhotos } =
-  await load("js/photo.js");
+const {
+  sparqlQuery,
+  pointInRings,
+  pickFiles,
+  commonsCredits,
+  commonsThumb,
+  categoryFiles,
+  esriCrop,
+  cropSourceUrl,
+  imagerySource,
+  findPhotos,
+} = await load("js/photo.js");
 const { TIMEOUT_MS, SPARQL, COMMONS_API, ESRI_IDENTIFY } = await load("js/config.js");
 const { mountCard } = await load("js/card.js");
 
@@ -23,7 +33,8 @@ const G = { rgiId: "RGI2000-v7.0-G-11-02596", props: { glims_id: GLIMS, bbox: BB
 const FILE_2021 = "Glacier d'Aletsch - 2021.jpg";
 
 const json = (data) => async () => ({ ok: true, status: 200, json: async () => data });
-const hang = (url, { signal }) => new Promise((_, reject) => signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+const hang = (_url, { signal }) =>
+  new Promise((_, reject) => signal?.addEventListener("abort", () => reject(new Error("aborted"))));
 
 test("the query has the bbox corners and the GLIMS ID", () => {
   const q = sparqlQuery(BBOX, GLIMS);
@@ -45,17 +56,47 @@ test("a malformed GLIMS ID is not injected", () => {
 });
 
 test("a point in a hole is outside and a point in the ring is inside", () => {
-  const square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
-  const hole = [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]];
+  const square = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+    [0, 0],
+  ];
+  const hole = [
+    [4, 4],
+    [6, 4],
+    [6, 6],
+    [4, 6],
+    [4, 4],
+  ];
   assert.equal(pointInRings([2, 2], [square, hole]), true);
   assert.equal(pointInRings([5, 5], [square, hole]), false);
   assert.equal(pointInRings([11, 5], [square, hole]), false);
 });
 
 test("a point in the second of several concatenated pieces is inside", () => {
-  const first = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]];
-  const second = [[10, 10], [14, 10], [14, 14], [10, 14], [10, 10]];
-  const secondHole = [[11, 11], [12, 11], [12, 12], [11, 12], [11, 11]];
+  const first = [
+    [0, 0],
+    [4, 0],
+    [4, 4],
+    [0, 4],
+    [0, 0],
+  ];
+  const second = [
+    [10, 10],
+    [14, 10],
+    [14, 14],
+    [10, 14],
+    [10, 10],
+  ];
+  const secondHole = [
+    [11, 11],
+    [12, 11],
+    [12, 12],
+    [11, 12],
+    [11, 11],
+  ];
   const rings = [first, second, secondHole];
   assert.equal(pointInRings([12.5, 12.5], rings), true);
   assert.equal(pointInRings([11.5, 11.5], rings), false);
@@ -95,9 +136,17 @@ test("at most eight files come back", () => {
 test("commons credits read author, license and the thumbnail, with the HTML stripped", async () => {
   globalThis.DOMParser = window.DOMParser;
   const calls = [];
-  const fetch = async (url, init) => { calls.push([url, init]); return { ok: true, json: async () => COMMONS }; };
+  const fetch = async (url, init) => {
+    calls.push([url, init]);
+    return { ok: true, json: async () => COMMONS };
+  };
   const photos = await commonsCredits(
-    [{ file: FILE_2021, item: "Q204658", property: "P18" }, { file: "Oberaletsch.jpg", item: "Q691650" }], { fetch });
+    [
+      { file: FILE_2021, item: "Q204658", property: "P18" },
+      { file: "Oberaletsch.jpg", item: "Q691650" },
+    ],
+    { fetch },
+  );
   assert.equal(calls.length, 1);
   const url = new URL(calls[0][0]);
   assert.equal(url.origin + url.pathname, COMMONS_API);
@@ -116,12 +165,25 @@ test("commons credits read author, license and the thumbnail, with the HTML stri
 });
 
 test("a file's Attribution wins over its Artist, and an empty one falls back", async () => {
-  const page = (title, meta) => ({ title, imageinfo: [{ thumburl: `https://thumb.wikimedia.org/${title}`, extmetadata: meta }] });
-  const data = { query: { pages: {
-    1: page("File:A.jpg", { Artist: { value: "Ann" }, Attribution: { value: "Photo: Ann Example / Agency" } }),
-    2: page("File:B.jpg", { Artist: { value: "Bob" }, Attribution: { value: "  " } }),
-  } } };
-  const [a, b] = await commonsCredits([{ file: "A.jpg", item: "Q1" }, { file: "B.jpg", item: "Q2" }], { fetch: json(data) });
+  const page = (title, meta) => ({
+    title,
+    imageinfo: [{ thumburl: `https://thumb.wikimedia.org/${title}`, extmetadata: meta }],
+  });
+  const data = {
+    query: {
+      pages: {
+        1: page("File:A.jpg", { Artist: { value: "Ann" }, Attribution: { value: "Photo: Ann Example / Agency" } }),
+        2: page("File:B.jpg", { Artist: { value: "Bob" }, Attribution: { value: "  " } }),
+      },
+    },
+  };
+  const [a, b] = await commonsCredits(
+    [
+      { file: "A.jpg", item: "Q1" },
+      { file: "B.jpg", item: "Q2" },
+    ],
+    { fetch: json(data) },
+  );
   assert.equal(a.author, "Photo: Ann Example / Agency");
   assert.equal(b.author, "Bob");
   assert.equal(a.file, "A.jpg");
@@ -131,7 +193,12 @@ test("commonsThumb asks for one file at the given width and returns its thumbnai
   const calls = [];
   const fetch = async (url) => {
     calls.push(new URL(url));
-    return { ok: true, json: async () => ({ query: { pages: { 1: { imageinfo: [{ thumburl: "https://thumb.wikimedia.org/big.jpg" }] } } } }) };
+    return {
+      ok: true,
+      json: async () => ({
+        query: { pages: { 1: { imageinfo: [{ thumburl: "https://thumb.wikimedia.org/big.jpg" }] } } },
+      }),
+    };
   };
   assert.equal(await commonsThumb(FILE_2021, 1600, { fetch }), "https://thumb.wikimedia.org/big.jpg");
   assert.equal(calls[0].origin + calls[0].pathname, COMMONS_API);
@@ -144,15 +211,31 @@ test("commonsThumb asks for one file at the given width and returns its thumbnai
 test("commonsThumb resolves to null on an error or a missing thumbnail", async () => {
   assert.equal(await commonsThumb("A.jpg", 1600, { fetch: async () => ({ ok: false, status: 500 }) }), null);
   assert.equal(await commonsThumb("A.jpg", 1600, { fetch: json({ query: { pages: {} } }) }), null);
-  assert.equal(await commonsThumb("A.jpg", 1600, { fetch: async () => { throw new Error("offline"); } }), null);
+  assert.equal(
+    await commonsThumb("A.jpg", 1600, {
+      fetch: async () => {
+        throw new Error("offline");
+      },
+    }),
+    null,
+  );
 });
 
 /* Commons' {{Unknown|author}} as its API returns it: a second copy hidden by an inline style. */
-const UNKNOWN_AUTHOR = '<div class="fn value">\nUnknown author<span style="display: none;">Unknown author</span> or not provided</div>';
+const UNKNOWN_AUTHOR =
+  '<div class="fn value">\nUnknown author<span style="display: none;">Unknown author</span> or not provided</div>';
 
 test("an author that Commons hides in part reads as it shows, with or without a DOMParser", async () => {
-  const data = { query: { pages: { 1: { title: "File:A.jpg", imageinfo: [{ thumburl: "https://t/a.jpg",
-    extmetadata: { Artist: { value: UNKNOWN_AUTHOR } } }] } } } };
+  const data = {
+    query: {
+      pages: {
+        1: {
+          title: "File:A.jpg",
+          imageinfo: [{ thumburl: "https://t/a.jpg", extmetadata: { Artist: { value: UNKNOWN_AUTHOR } } }],
+        },
+      },
+    },
+  };
   globalThis.DOMParser = window.DOMParser;
   const [parsed] = await commonsCredits([{ file: "A.jpg", item: "Q1" }], { fetch: json(data) });
   assert.equal(parsed.author, "Unknown author or not provided");
@@ -170,8 +253,23 @@ test("the Artist fallback strips tags without a DOMParser", async () => {
   const saved = globalThis.DOMParser;
   delete globalThis.DOMParser;
   try {
-    const data = { query: { pages: { 1: { title: "File:A.jpg", imageinfo: [{ thumburl: "https://t/a.jpg",
-      extmetadata: { Artist: { value: '<b onclick="x()">Ann</b> &amp; <i>Bob</i><script>alert(1)</script>' } } }] } } } };
+    const data = {
+      query: {
+        pages: {
+          1: {
+            title: "File:A.jpg",
+            imageinfo: [
+              {
+                thumburl: "https://t/a.jpg",
+                extmetadata: {
+                  Artist: { value: '<b onclick="x()">Ann</b> &amp; <i>Bob</i><script>alert(1)</script>' },
+                },
+              },
+            ],
+          },
+        },
+      },
+    };
     const [photo] = await commonsCredits([{ file: "A.jpg", item: "Q1" }], { fetch: json(data) });
     assert.doesNotMatch(photo.author, /[<>]/);
     assert.match(photo.author, /^Ann & Bob/);
@@ -189,8 +287,18 @@ test("category files make one call per category and keep image files in order", 
   const urls = [];
   const fetch = async (url) => {
     urls.push(new URL(url));
-    return { ok: true, json: async () => ({ query: { pages: {
-      2: { title: "File:Two.jpg", index: 2 }, 1: { title: "File:One.jpg", index: 1 }, 3: { title: "File:Doc.pdf", index: 3 } } } }) };
+    return {
+      ok: true,
+      json: async () => ({
+        query: {
+          pages: {
+            2: { title: "File:Two.jpg", index: 2 },
+            1: { title: "File:One.jpg", index: 1 },
+            3: { title: "File:Doc.pdf", index: 3 },
+          },
+        },
+      }),
+    };
   };
   const files = await categoryFiles(["Aletschgletscher", "Langgletscher"], { fetch });
   assert.equal(urls.length, 2);
@@ -208,8 +316,17 @@ test("findPhotos puts the P18 photo first, then category files, and asks Commons
     calls.push(u);
     if (url.startsWith(SPARQL)) return { ok: true, json: async () => WD };
     if (u.searchParams.get("generator")) {
-      return { ok: true, json: async () => ({ query: { pages: {
-        1: { title: "File:Oberaletsch.jpg", index: 1 }, 2: { title: `File:${FILE_2021}`, index: 2 } } } }) };
+      return {
+        ok: true,
+        json: async () => ({
+          query: {
+            pages: {
+              1: { title: "File:Oberaletsch.jpg", index: 1 },
+              2: { title: `File:${FILE_2021}`, index: 2 },
+            },
+          },
+        }),
+      };
     }
     return { ok: true, json: async () => COMMONS };
   };
@@ -227,9 +344,29 @@ test("findPhotos puts the P18 photo first, then category files, and asks Commons
 
 test("findPhotos resolves [] without a bbox, on an HTTP error and on bad JSON", async () => {
   assert.deepEqual(await findPhotos({ props: { glims_id: GLIMS } }, RINGS, { fetch: json(WD) }), []);
-  assert.deepEqual(await findPhotos(G, RINGS, { fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) }), []);
-  assert.deepEqual(await findPhotos(G, RINGS, { fetch: async () => { throw new Error("offline"); } }), []);
-  assert.deepEqual(await findPhotos(G, RINGS, { fetch: async () => ({ ok: true, json: async () => { throw new Error("bad"); } }) }), []);
+  assert.deepEqual(
+    await findPhotos(G, RINGS, { fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) }),
+    [],
+  );
+  assert.deepEqual(
+    await findPhotos(G, RINGS, {
+      fetch: async () => {
+        throw new Error("offline");
+      },
+    }),
+    [],
+  );
+  assert.deepEqual(
+    await findPhotos(G, RINGS, {
+      fetch: async () => ({
+        ok: true,
+        json: async () => {
+          throw new Error("bad");
+        },
+      }),
+    }),
+    [],
+  );
 });
 
 test("Wikidata down resolves to no photos within the timeout", async () => {
@@ -241,7 +378,12 @@ test("Wikidata down resolves to no photos within the timeout", async () => {
 
 test("the timeout aborts the in-flight request and a fetch that ignores the signal still resolves", async () => {
   let aborted = false;
-  const fetch = (url, { signal }) => new Promise(() => signal.addEventListener("abort", () => { aborted = true; }));
+  const fetch = (_url, { signal }) =>
+    new Promise(() =>
+      signal.addEventListener("abort", () => {
+        aborted = true;
+      }),
+    );
   assert.deepEqual(await findPhotos(G, RINGS, { fetch, timeoutMs: 30 }), []);
   assert.equal(aborted, true);
 });
@@ -279,8 +421,8 @@ test("Esri crop pads the bbox by 15% and centres it", () => {
   const crop = cropOf(esriCrop({ xmin: 10, ymin: 40, xmax: 12, ymax: 41 }, 816, 400));
   /* At this shape the bbox's height binds, so it gets 15% above and below. */
   const height = mercY(41) - mercY(40);
-  assert.ok(Math.abs((crop.ymax - crop.ymin) - height * 1.3) < 2);
-  assert.ok(Math.abs((crop.xmin + crop.xmax) / 2 - 11 * (6378137 * Math.PI / 180)) < 2);
+  assert.ok(Math.abs(crop.ymax - crop.ymin - height * 1.3) < 2);
+  assert.ok(Math.abs((crop.xmin + crop.xmax) / 2 - 11 * ((6378137 * Math.PI) / 180)) < 2);
   const middle = (mercY(40) + mercY(41)) / 2;
   assert.ok(Math.abs((crop.ymin + crop.ymax) / 2 - middle) < 2);
 });
@@ -303,20 +445,35 @@ function setup(over = {}) {
   const root = document.createElement("div");
   root.id = "card";
   document.getElementById("sidebar").append(root);
-  const ctx = { catalog: CATALOG, regions: [], parquet: { open: async () => null, rowOf: async () => null }, photos: async () => [], ...over };
+  const ctx = {
+    catalog: CATALOG,
+    regions: [],
+    parquet: { open: async () => null, rowOf: async () => null },
+    photos: async () => [],
+    ...over,
+  };
   return { root, card: mountCard(root, ctx) };
 }
 const click = (node) => node.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 const photo = (n, extra = {}) => ({
-  src: `https://thumb.wikimedia.org/${n}.jpg`, page: `https://commons.wikimedia.org/wiki/File:${n}.jpg`,
-  author: `Author ${n}`, license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-  source: `Wikidata Q${n} · P18`, ...extra,
+  src: `https://thumb.wikimedia.org/${n}.jpg`,
+  page: `https://commons.wikimedia.org/wiki/File:${n}.jpg`,
+  author: `Author ${n}`,
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+  source: `Wikidata Q${n} · P18`,
+  ...extra,
 });
 const OPEN = (id, props = {}) => ({ rgiId: id, props: { display_name: `Glacier ${id}`, ...props } });
 
 test("a photo for A arriving after B opens is dropped", async () => {
   const resolvers = {};
-  const { root, card } = setup({ photos: (g) => new Promise((resolve) => { resolvers[g.rgiId] = resolve; }) });
+  const { root, card } = setup({
+    photos: (g) =>
+      new Promise((resolve) => {
+        resolvers[g.rgiId] = resolve;
+      }),
+  });
   card.open(OPEN("A", { bbox: BBOX }));
   card.open(OPEN("B", { bbox: BBOX }));
   resolvers.A([photo(1)]);
@@ -357,16 +514,29 @@ test("a photo's credit reads author · license, as text, with safe links", async
   assert.equal(root.querySelector(".photo-info"), null, "no button: the credit always shows");
   assert.equal(first.textContent, "<img src=x onerror=alert(1)> · CC BY-SA 4.0");
   assert.equal(first.querySelector("img"), null);
-  assert.equal(first.querySelector('.credit-author a[href="https://commons.wikimedia.org/wiki/File:1.jpg"]').textContent, hostile.author);
+  assert.equal(
+    first.querySelector('.credit-author a[href="https://commons.wikimedia.org/wiki/File:1.jpg"]').textContent,
+    hostile.author,
+  );
   assert.equal(first.querySelector('a[href^="javascript"]'), null);
-  assert.equal(second.querySelector('a[href="https://creativecommons.org/licenses/by-sa/4.0"]').textContent, "CC BY-SA 4.0");
+  assert.equal(
+    second.querySelector('a[href="https://creativecommons.org/licenses/by-sa/4.0"]').textContent,
+    "CC BY-SA 4.0",
+  );
   assert.equal(root.querySelectorAll(".photo-credit").length, 2, "one credit per image");
 });
 
 test("the photo credit floats inside the image's bottom left, set like the map's credits", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const rule = /(^|\n)\.photo-credit\s*\{([^}]*)\}/.exec(css)?.[2] ?? "";
-  for (const declaration of [/left:\s*var\(--credit-inset\)/, /bottom:\s*var\(--credit-inset\)/, /border-radius:\s*8px/, /font-size:\s*11px/, /background:\s*var\(--photo-chip-light\)/, /backdrop-filter:\s*var\(--photo-blur\)/]) {
+  for (const declaration of [
+    /left:\s*var\(--credit-inset\)/,
+    /bottom:\s*var\(--credit-inset\)/,
+    /border-radius:\s*8px/,
+    /font-size:\s*11px/,
+    /background:\s*var\(--photo-chip-light\)/,
+    /backdrop-filter:\s*var\(--photo-blur\)/,
+  ]) {
     assert.match(rule, declaration);
   }
   assert.doesNotMatch(css, /\.photo-attrib/, "the fold-out credit is gone");
@@ -382,7 +552,11 @@ test("with no photos the card shows the Esri crop and its credit", async () => {
   img.dispatchEvent(new window.Event("error"));
   assert.equal(root.querySelector(".photo img"), null);
   assert.ok(root.querySelector(".photo-placeholder"));
-  assert.equal(root.querySelector(".photo-placeholder").style.background, "var(--image-placeholder)", "the same grey as while an image loads");
+  assert.equal(
+    root.querySelector(".photo-placeholder").style.background,
+    "var(--image-placeholder)",
+    "the same grey as while an image loads",
+  );
 });
 
 test("the source lookup asks Esri about the glacier's centre at the crop's own extent and size", () => {
@@ -448,7 +622,12 @@ test("a late source for A's crop does not touch B's credit", async () => {
 
 test("the crop shows while the photo lookup runs, and photos join after it", async () => {
   let resolve;
-  const { root, card } = setup({ photos: () => new Promise((r) => { resolve = r; }) });
+  const { root, card } = setup({
+    photos: () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  });
   card.open(OPEN("A", { bbox: BBOX }));
   assert.equal(root.querySelector(".photo img.photo-crop").getAttribute("src"), esriCrop(BBOX, 816, 400));
   resolve([photo(1)]);
@@ -511,11 +690,16 @@ test("the crop image is kept when the card re-renders with the same bbox", async
   const { openParquet } = await load("js/parquet.js");
   const real = globalThis.hyparquet;
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   globalThis.hyparquet = {
     ...real,
     parquetMetadataAsync: async () => ({ row_groups: [{ num_rows: 1n }] }),
-    parquetReadObjects: async () => { await gate; return [{ bbox: BBOX, hypso_z0_m: null, hypso_permille: null, rgi6_links: null }]; },
+    parquetReadObjects: async () => {
+      await gate;
+      return [{ bbox: BBOX, hypso_z0_m: null, hypso_permille: null, rgi6_links: null }];
+    },
   };
   try {
     const handle = await openParquet({});
@@ -537,7 +721,10 @@ test("an image loads over a mid grey, darker than the card's light greys", () =>
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const hex = /--image-placeholder:\s*#([0-9a-f]{6})/.exec(css)?.[1];
   assert.ok(hex, "a token");
-  const lum = parseInt(hex.slice(0, 2), 16) * 0.2126 + parseInt(hex.slice(2, 4), 16) * 0.7152 + parseInt(hex.slice(4, 6), 16) * 0.0722;
+  const lum =
+    parseInt(hex.slice(0, 2), 16) * 0.2126 +
+    parseInt(hex.slice(2, 4), 16) * 0.7152 +
+    parseInt(hex.slice(4, 6), 16) * 0.0722;
   assert.ok(lum < 0xc0, `#${hex} is darker than the old #e8eaed`);
   const rule = (sel) => [...css.matchAll(new RegExp(`(^|\\n)${sel}\\s*{([^}]*)}`, "g"))].map((m) => m[2]).join("\n");
   assert.match(rule("\\.strip-tile"), /background:\s*var\(--image-placeholder\)/);

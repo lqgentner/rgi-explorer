@@ -65,8 +65,7 @@ export function writeState(state, url) {
   if (state.complex) query.push(`complex=${encodeURIComponent(state.complex)}`);
   if (state.base !== "standard") query.push(`base=${state.base}`);
   const layers = LAYERS.filter((name) => state.layers.has(name));
-  const isDefault =
-    layers.length === DEFAULT_LAYERS.size && layers.every((name) => DEFAULT_LAYERS.has(name));
+  const isDefault = layers.length === DEFAULT_LAYERS.size && layers.every((name) => DEFAULT_LAYERS.has(name));
   if (!isDefault) query.push(`layers=${layers.join(",")}`);
   if (state.terrain) query.push("3d=1");
 

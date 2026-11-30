@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { loadPage, load } from "./helpers/browser.js";
+import { load, loadPage } from "./helpers/browser.js";
 
 const page = await loadPage();
 const { window, document } = page;
@@ -105,7 +105,10 @@ test("show() brings the welcome back after it was seen", () => {
 
 test("a catalog without a count gives a heading without a number", () => {
   const { api } = welcome({ title: welcomeTitle(null, "7.0") });
-  assert.equal(api.node.querySelector("h2").textContent, "Explore the glaciers of the Randolph Glacier Inventory\u00a07.0");
+  assert.equal(
+    api.node.querySelector("h2").textContent,
+    "Explore the glaciers of the Randolph Glacier Inventory\u00a07.0",
+  );
 });
 
 test("the help button ends the desktop controls, calls onHelp, and moves beside the credits on the phone", () => {

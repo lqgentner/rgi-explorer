@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { FakeMap, loadPage, load } from "./helpers/browser.js";
+import { FakeMap, load, loadPage } from "./helpers/browser.js";
 
 const { window, document } = await loadPage({ phone: true });
 const { mountStatus } = await load("js/status.js");
@@ -62,7 +62,10 @@ test("the phone hides the zoom buttons, which are drawn for a change of layout",
 test("Escape folds the credits and returns focus to the info button", () => {
   const root = document.createElement("div");
   document.body.append(root);
-  mountStatus(root, { map: new FakeMap({ zoom: 5 }), onMove() {} }, catalog, () => ({ base: "standard", terrain: false }));
+  mountStatus(root, { map: new FakeMap({ zoom: 5 }), onMove() {} }, catalog, () => ({
+    base: "standard",
+    terrain: false,
+  }));
   const box = root.querySelector(".credits-box");
   box.querySelector(".credit").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   assert.ok(!box.classList.contains("open"));

@@ -4,8 +4,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 
-import { PREVIEWS, GLACIERS } from "../js/previews.js";
-import { BASE_PAINT, CENTERLINE_WIDTH, DIVIDE_WIDTH, ICE, OUTLINE_WIDTH, PALETTE, rgiStyle, TOGGLES } from "../js/styles.js";
+import { GLACIERS, PREVIEWS } from "../js/previews.js";
+import {
+  BASE_PAINT,
+  CENTERLINE_WIDTH,
+  DIVIDE_WIDTH,
+  ICE,
+  OUTLINE_WIDTH,
+  PALETTE,
+  rgiStyle,
+  TOGGLES,
+} from "../js/styles.js";
 
 const PMTILES = "https://data.source.coop/lqgentner/rgi/v7.0/rgi7.0.pmtiles";
 
@@ -36,14 +45,21 @@ test("rgiStyle draws regions as dashed outlines from the boundary lines, without
 
 test("no line has a casing, and the centerlines are drawn alone", () => {
   const { layers } = rgiStyle(PMTILES);
-  assert.deepEqual(layers.filter((l) => /casing/.test(l.id)).map((l) => l.id), []);
+  assert.deepEqual(
+    layers.filter((l) => /casing/.test(l.id)).map((l) => l.id),
+    [],
+  );
   assert.ok(!layers.some((l) => l["source-layer"] === "centerlines" && l.id !== "centerlines"));
 });
 
 test("the lines are finer on the standard map, and the divides lie on the outlines half a pixel wider close in", () => {
   const { layers } = rgiStyle(PMTILES);
   const paint = (id) => layers.find((l) => l.id === id).paint;
-  assert.deepEqual(paint("glaciers-outline")["line-width"], OUTLINE_WIDTH.standard, "the style starts on the standard map");
+  assert.deepEqual(
+    paint("glaciers-outline")["line-width"],
+    OUTLINE_WIDTH.standard,
+    "the style starts on the standard map",
+  );
   assert.deepEqual(paint("intersects")["line-width"], DIVIDE_WIDTH.standard);
   assert.deepEqual(paint("centerlines")["line-width"], CENTERLINE_WIDTH.standard);
   const stops = (width) => width.slice(3).filter((_, i) => i % 2 === 1);
@@ -51,11 +67,13 @@ test("the lines are finer on the standard map, and the divides lie on the outlin
     assert.deepEqual(BASE_PAINT[base]["glaciers-outline"]["line-width"], OUTLINE_WIDTH[base], base);
     assert.deepEqual(BASE_PAINT[base].intersects["line-width"], DIVIDE_WIDTH[base], base);
     assert.deepEqual(BASE_PAINT[base].centerlines["line-width"], CENTERLINE_WIDTH[base], base);
-    stops(DIVIDE_WIDTH[base]).forEach((w, i) => assert.equal(w, stops(OUTLINE_WIDTH[base])[i] + (i === 1 ? 0.25 : 0.5), base));
+    for (const [i, w] of stops(DIVIDE_WIDTH[base]).entries())
+      assert.equal(w, stops(OUTLINE_WIDTH[base])[i] + (i === 1 ? 0.25 : 0.5), base);
   }
-  stops(OUTLINE_WIDTH.standard).forEach((w, i) => assert.ok(w < stops(OUTLINE_WIDTH.imagery)[i]));
+  for (const [i, w] of stops(OUTLINE_WIDTH.standard).entries()) assert.ok(w < stops(OUTLINE_WIDTH.imagery)[i]);
   /* A main centerline is as wide as a divide from zoom 12, on each map. */
-  for (const base of ["standard", "imagery"]) assert.equal(CENTERLINE_WIDTH[base][6][2], stops(DIVIDE_WIDTH[base])[2], base);
+  for (const base of ["standard", "imagery"])
+    assert.equal(CENTERLINE_WIDTH[base][6][2], stops(DIVIDE_WIDTH[base])[2], base);
 });
 
 test("the glaciers take the ramp's blues, one outline blue on both maps, and the other lines turn lighter over imagery", () => {
@@ -79,7 +97,10 @@ test("the glaciers take the ramp's blues, one outline blue on both maps, and the
 test("rgiStyle uses only fonts the glyph server holds", () => {
   const fonts = rgiStyle(PMTILES).layers.flatMap((l) => l.layout?.["text-font"] ?? []);
   assert.ok(fonts.length > 0);
-  assert.ok(fonts.every((font) => /^Noto Sans (Regular|Bold|Italic)$/.test(font)), fonts.join());
+  assert.ok(
+    fonts.every((font) => /^Noto Sans (Regular|Bold|Italic)$/.test(font)),
+    fonts.join(),
+  );
 });
 
 test("the layer previews hold a path for every part they draw", () => {
@@ -116,7 +137,10 @@ test("the region labels take the soft halo of Liberty's place labels, the glacie
 test("a glacier's name shows only along its centerline, never at its point", () => {
   const { layers } = rgiStyle(PMTILES);
   const names = layers.filter((l) => l["source-layer"] === "glacier-labels");
-  assert.deepEqual(names.map((l) => l.id), ["glacier-labels"]);
+  assert.deepEqual(
+    names.map((l) => l.id),
+    ["glacier-labels"],
+  );
   const [name] = names;
   assert.deepEqual(name.filter[1], ["==", ["geometry-type"], "LineString"]);
   assert.equal(name.layout["symbol-placement"], "line-center");
@@ -137,4 +161,3 @@ test("a glacier's name takes one line at each zoom, as the catalog's styles do",
   }
   assert.equal(shows(12, 12, 1), false, "never at a point");
 });
-

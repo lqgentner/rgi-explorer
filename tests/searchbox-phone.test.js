@@ -111,7 +111,10 @@ test("opening starts the search: a name already there is looked up, and nothing 
 test("the full screen search keeps the bar in place and passes its card to the input", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const phone = css.slice(css.indexOf("/* Phone: the search bar, the bottom sheet"));
-  const full = phone.slice(phone.indexOf("#search.fullscreen {"), phone.indexOf("}", phone.indexOf("#search.fullscreen {")));
+  const full = phone.slice(
+    phone.indexOf("#search.fullscreen {"),
+    phone.indexOf("}", phone.indexOf("#search.fullscreen {")),
+  );
   assert.doesNotMatch(full, /\b(top|left|right|inset|border-radius):/, "the bar neither moves nor changes shape");
   assert.match(phone, /#search\.fullscreen input \{[^}]*box-shadow: var\(--shadow\)/);
 });

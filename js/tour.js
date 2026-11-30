@@ -6,7 +6,7 @@
  * page is blocked.
  */
 
-import { PHONE, closeButton, h, icon } from "./ui.js";
+import { closeButton, h, icon, PHONE } from "./ui.js";
 
 /* The popover's distance from its target, and from the viewport's edge. */
 const GAP = 12;
@@ -71,13 +71,16 @@ function cardText(kind) {
 
 /** A step's text as nodes, with each `[?]` drawn as the info icon and each `**…**` in bold. */
 function textNodes(text) {
-  return text.split(/(\[\?\]|\*\*[^*]+\*\*)/).filter(Boolean).map((part) => {
-    if (part.startsWith("**")) return h("strong", {}, part.slice(2, -2));
-    if (part !== "[?]") return part;
-    const glyph = icon("circle-question-mark");
-    glyph.classList.add("inline-icon");
-    return glyph;
-  });
+  return text
+    .split(/(\[\?\]|\*\*[^*]+\*\*)/)
+    .filter(Boolean)
+    .map((part) => {
+      if (part.startsWith("**")) return h("strong", {}, part.slice(2, -2));
+      if (part !== "[?]") return part;
+      const glyph = icon("circle-question-mark");
+      glyph.classList.add("inline-icon");
+      return glyph;
+    });
 }
 
 const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
@@ -235,7 +238,9 @@ export function mountTour(root, { anchor, panel, onTakeMe, onStep, onEnd }) {
     if (step === "card" && used) return [button("Next", () => go("data"), { primary: true })];
     if (step === "find") {
       const busy = takeMe === "working";
-      return takeMe === "gone" ? [] : [button(busy ? "Opening…" : "Take me to a glacier", takeMeThere, { disabled: busy })];
+      return takeMe === "gone"
+        ? []
+        : [button(busy ? "Opening…" : "Take me to a glacier", takeMeThere, { disabled: busy })];
     }
     return [button("Skip", skip)];
   }
@@ -280,7 +285,12 @@ export function mountTour(root, { anchor, panel, onTakeMe, onStep, onEnd }) {
     node.replaceChildren(
       h("h2", { id: "tour-title" }, title),
       h("p", {}, ...textNodes(text)),
-      h("div", { class: "tour-actions" }, n ? h("span", { class: "tour-count" }, `${n} of ${COUNTED}`) : null, ...buttons()),
+      h(
+        "div",
+        { class: "tour-actions" },
+        n ? h("span", { class: "tour-count" }, `${n} of ${COUNTED}`) : null,
+        ...buttons(),
+      ),
       close,
     );
     place();
@@ -306,16 +316,18 @@ export function mountTour(root, { anchor, panel, onTakeMe, onStep, onEnd }) {
     takeMe = "working";
     show();
     node.focus();
-    Promise.resolve(onTakeMe()).then(
-      (found) => {
-        takeMe = found === false ? "gone" : "offered";
-      },
-      () => {
-        takeMe = "gone";
-      },
-    ).then(() => {
-      if (node) show();
-    });
+    Promise.resolve(onTakeMe())
+      .then(
+        (found) => {
+          takeMe = found === false ? "gone" : "offered";
+        },
+        () => {
+          takeMe = "gone";
+        },
+      )
+      .then(() => {
+        if (node) show();
+      });
   }
 
   /* A crossing of the breakpoint swaps the layout's controls and step 2's text. */
@@ -348,7 +360,13 @@ export function mountTour(root, { anchor, panel, onTakeMe, onStep, onEnd }) {
       used = false;
       covered = null;
       told = null;
-      node = h("div", { class: "tour", role: "dialog", "aria-modal": "false", "aria-labelledby": "tour-title", tabIndex: -1 });
+      node = h("div", {
+        class: "tour",
+        role: "dialog",
+        "aria-modal": "false",
+        "aria-labelledby": "tour-title",
+        tabIndex: -1,
+      });
       if ("popover" in node) node.popover = "manual";
       root.append(node);
       running = new window.AbortController();
@@ -358,12 +376,16 @@ export function mountTour(root, { anchor, panel, onTakeMe, onStep, onEnd }) {
        * that another control handled, or one typed in the search or a
        * popover, stays with that control.
        */
-      document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        const at = document.activeElement;
-        if (at && at !== document.body && !node.contains(at)) return;
-        end();
-      }, { signal });
+      document.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key !== "Escape" || event.defaultPrevented) return;
+          const at = document.activeElement;
+          if (at && at !== document.body && !node.contains(at)) return;
+          end();
+        },
+        { signal },
+      );
       window.addEventListener("resize", place, { signal });
       document.addEventListener("transitionend", place, { signal });
       PHONE.addEventListener("change", reanchor);

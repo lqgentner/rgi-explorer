@@ -3,9 +3,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
-import { LIBERTY_STYLE } from "../js/config.js";
 import { loadCatalog } from "../js/catalog.js";
+import { LIBERTY_STYLE } from "../js/config.js";
 import { parseState } from "../js/state.js";
 import { load, loadPage, settle } from "./helpers/browser.js";
 
@@ -93,7 +92,9 @@ test("glaciers are a faint blue with a blue outline and regions have no fill", a
   const { map } = await build();
   assert.equal(map.getLayer("glaciers-fill").paint["fill-color"], "#f0f8fe");
   assert.equal(map.getLayer("glaciers-outline").paint["line-color"], "#03a9f4");
-  const regionFills = [...map.layers.values()].filter((l) => /^region/.test(l["source-layer"] ?? "") && l.type === "fill");
+  const regionFills = [...map.layers.values()].filter(
+    (l) => /^region/.test(l["source-layer"] ?? "") && l.type === "fill",
+  );
   assert.deepEqual(regionFills, []);
 });
 
@@ -218,7 +219,10 @@ test("the map rejects when MapLibre reports an error before its style loads", as
 
 test("a source or tile error before the style loads does not stop the map", async () => {
   const rgiMap = await startWith(
-    [{ error: new Error("404"), sourceId: "openmaptiles" }, { error: new Error("404"), tile: {} }],
+    [
+      { error: new Error("404"), sourceId: "openmaptiles" },
+      { error: new Error("404"), tile: {} },
+    ],
     { thenLoad: true },
   );
   assert.ok(rgiMap.map);
@@ -251,8 +255,18 @@ test("a toggle shows exactly the layers with its source layer", async () => {
 
 test("each region label names its code above the region's name", async () => {
   const { map } = await build();
-  assert.deepEqual(map.getLayer("region-labels-1").layout["text-field"], ["concat", ["get", "o1region"], "\n", ["get", "full_name"]]);
-  assert.deepEqual(map.getLayer("region-labels-2").layout["text-field"], ["concat", ["get", "o2region"], "\n", ["get", "full_name"]]);
+  assert.deepEqual(map.getLayer("region-labels-1").layout["text-field"], [
+    "concat",
+    ["get", "o1region"],
+    "\n",
+    ["get", "full_name"],
+  ]);
+  assert.deepEqual(map.getLayer("region-labels-2").layout["text-field"], [
+    "concat",
+    ["get", "o2region"],
+    "\n",
+    ["get", "full_name"],
+  ]);
 });
 
 test("a selection draws its own centerlines again above its lift, with their toggle", async () => {
@@ -275,8 +289,11 @@ test("a selection draws its own centerlines again above its lift, with their tog
   const members = [rgiId, "RGI2000-v7.0-G-11-01451"];
   rgiMap.setToggle("centerlines", true);
   rgiMap.selectComplex(complexId);
-  assert.deepEqual(map.getLayer("selection-centerlines").filter, ["in", ["get", "rgi_g_id"], ["literal", []]],
-    "nothing until the complex's glaciers are known");
+  assert.deepEqual(
+    map.getLayer("selection-centerlines").filter,
+    ["in", ["get", "rgi_g_id"], ["literal", []]],
+    "nothing until the complex's glaciers are known",
+  );
   rgiMap.selectComplex(complexId, members);
   assert.equal(map.layout("selection-centerlines").visibility, "visible");
   assert.deepEqual(map.getLayer("selection-centerlines").filter, ["in", ["get", "rgi_g_id"], ["literal", members]]);
@@ -308,7 +325,8 @@ test("the selection is the same on both maps, and wider than an outline or a div
     }
   }
   rgiMap.setBase("standard");
-  for (const id of ["selection-under", "selection-outline", "complex-under", "complex-outline"]) assert.deepEqual(width(id), imagery, id);
+  for (const id of ["selection-under", "selection-outline", "complex-under", "complex-outline"])
+    assert.deepEqual(width(id), imagery, id);
 });
 
 test("selection draws a red dashed outline filtered to the ID", async () => {
@@ -369,7 +387,8 @@ test("a selected glacier drawn as a dot shows a red dot with a white ring", asyn
   assert.equal(dot.paint["circle-stroke-color"], "#ffffff");
   const radius = (paint, zoom) => paint["circle-radius"][paint["circle-radius"].indexOf(zoom, 3) + 1];
   const dots = map.getLayer("glaciers-dots").paint;
-  for (const zoom of [0, 6]) assert.ok(radius(dot.paint, zoom) > radius(dots, zoom), `larger than the dots at zoom ${zoom}`);
+  for (const zoom of [0, 6])
+    assert.ok(radius(dot.paint, zoom) > radius(dots, zoom), `larger than the dots at zoom ${zoom}`);
   assert.ok(map.indexOf("selection-dot") > map.indexOf("glaciers-dots"));
 
   rgiMap.select(rgiId);
@@ -471,12 +490,36 @@ async function staged() {
 test("bboxVisibility: the share of a bbox in view, its size on screen and whether it fits", async () => {
   const { rgiMap } = await staged();
   assert.deepEqual(rgiMap.bboxVisibility(box(500, 300, 600, 350), CARD), { fraction: 1, sizePx: 100, fits: true });
-  assert.deepEqual(rgiMap.bboxVisibility(box(382, 300, 482, 340), CARD), { fraction: 0.5, sizePx: 100, fits: true }, "half under the card");
-  assert.deepEqual(rgiMap.bboxVisibility(box(1100, 300, 1200, 400)), { fraction: 0, sizePx: 100, fits: true }, "off the canvas");
-  assert.deepEqual(rgiMap.bboxVisibility(box(400, 300, 1100, 310), CARD), { fraction: 568 / 700, sizePx: 700, fits: false }, "wider than the room");
-  assert.deepEqual(rgiMap.bboxVisibility(box(500, 24, 510, 744), CARD), { fraction: 1, sizePx: 720, fits: true }, "as tall as the room");
-  assert.deepEqual(rgiMap.bboxVisibility(box(500, 300, 500, 300)), { fraction: 1, sizePx: 0, fits: true }, "a point in view");
-  assert.deepEqual(rgiMap.bboxVisibility(box(500, 0, 600, 50), 24), { fraction: 0.52, sizePx: 100, fits: true }, "a number pads every side");
+  assert.deepEqual(
+    rgiMap.bboxVisibility(box(382, 300, 482, 340), CARD),
+    { fraction: 0.5, sizePx: 100, fits: true },
+    "half under the card",
+  );
+  assert.deepEqual(
+    rgiMap.bboxVisibility(box(1100, 300, 1200, 400)),
+    { fraction: 0, sizePx: 100, fits: true },
+    "off the canvas",
+  );
+  assert.deepEqual(
+    rgiMap.bboxVisibility(box(400, 300, 1100, 310), CARD),
+    { fraction: 568 / 700, sizePx: 700, fits: false },
+    "wider than the room",
+  );
+  assert.deepEqual(
+    rgiMap.bboxVisibility(box(500, 24, 510, 744), CARD),
+    { fraction: 1, sizePx: 720, fits: true },
+    "as tall as the room",
+  );
+  assert.deepEqual(
+    rgiMap.bboxVisibility(box(500, 300, 500, 300)),
+    { fraction: 1, sizePx: 0, fits: true },
+    "a point in view",
+  );
+  assert.deepEqual(
+    rgiMap.bboxVisibility(box(500, 0, 600, 50), 24),
+    { fraction: 0.52, sizePx: 100, fits: true },
+    "a number pads every side",
+  );
 });
 
 test("bboxVisibility: a bbox across the antimeridian runs on past 180°, and one a turn away comes round", async () => {
@@ -488,7 +531,11 @@ test("bboxVisibility: a bbox across the antimeridian runs on past 180°, and one
   assert.deepEqual(rgiMap.bboxVisibility(across), { fraction: 1, sizePx: 160, fits: true });
   map.jumpTo({ center: [-175, 0], zoom: 2 });
   map.screen = { origin: [-260, -50], scale: 8 };
-  assert.deepEqual(rgiMap.bboxVisibility(across), { fraction: 1, sizePx: 160, fits: true }, "the copy next to the view's centre");
+  assert.deepEqual(
+    rgiMap.bboxVisibility(across),
+    { fraction: 1, sizePx: 160, fits: true },
+    "the copy next to the view's centre",
+  );
 });
 
 test("bboxVisibility: a bbox 360° wide or with a part on the far side of the globe shows nowhere", async () => {
@@ -560,7 +607,10 @@ test("a complex is selected like a glacier: dimmed map, lifted complex, red outl
   assert.ok(map.indexOf("complex-members") > map.indexOf("complex-fill"));
   assert.ok(map.indexOf("complex-outline") > map.indexOf("complex-members"));
   assert.equal(map.layout("complex-labels").visibility, "visible", "glacier names show above the lifted complex");
-  assert.deepEqual(map.getLayer("complex-labels").layout["text-field"], map.getLayer("glacier-labels").layout["text-field"]);
+  assert.deepEqual(
+    map.getLayer("complex-labels").layout["text-field"],
+    map.getLayer("glacier-labels").layout["text-field"],
+  );
   assert.ok(map.indexOf("complex-labels") > map.indexOf("complex-members"));
   assert.equal(map.getLayer("selection-complex"), undefined);
 
@@ -574,7 +624,14 @@ test("a complex is selected like a glacier: dimmed map, lifted complex, red outl
   assert.equal(map.layout("selection-outline").visibility, "visible");
   rgiMap.selectComplex(id);
   rgiMap.selectComplex(null);
-  for (const layer of ["selection-dim", "complex-fill", "complex-members", "complex-labels", "complex-outline", "complex-dot"]) {
+  for (const layer of [
+    "selection-dim",
+    "complex-fill",
+    "complex-members",
+    "complex-labels",
+    "complex-outline",
+    "complex-dot",
+  ]) {
     assert.equal(map.layout(layer).visibility, "none", layer);
   }
 });
@@ -797,7 +854,11 @@ test("glacierAt returns the properties of the first glacier under the point", as
 test("glacierAt ignores the low-zoom dots", async () => {
   const { rgiMap, map } = await build();
   map.rendered = [
-    { layer: { id: "glaciers-dots" }, geometry: { type: "Point", coordinates: [100, 100] }, properties: { rgi_id: "dot" } },
+    {
+      layer: { id: "glaciers-dots" },
+      geometry: { type: "Point", coordinates: [100, 100] },
+      properties: { rgi_id: "dot" },
+    },
   ];
   assert.equal(rgiMap.glacierAt({ x: 100, y: 100 }), null);
 });
@@ -894,13 +955,25 @@ test("a colour's lightness turns round, its hue, saturation and alpha kept, in h
   assert.equal(invertLightness("#495e91"), "rgba(110, 131, 182, 1)");
   assert.equal(invertLightness("hsl(30,23%,62%)"), invertLightness("hsl(30, 23%, 62%)"));
   assert.match(invertLightness("hsl(30,23%,62%)"), /^rgba\(\d+, \d+, \d+, 1\)$/);
-  assert.deepEqual(invertLightness(["interpolate", ["linear"], ["zoom"], 5, "#000", 10, "#fff"]), ["interpolate", ["linear"], ["zoom"], 5, "rgba(255, 255, 255, 1)", 10, "rgba(0, 0, 0, 1)"]);
+  assert.deepEqual(invertLightness(["interpolate", ["linear"], ["zoom"], 5, "#000", 10, "#fff"]), [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    5,
+    "rgba(255, 255, 255, 1)",
+    10,
+    "rgba(0, 0, 0, 1)",
+  ]);
   assert.equal(invertLightness(invertLightness("#3c4043")), "rgba(60, 64, 67, 1)", "turned round twice, it is back");
   /* For text the lightness goes into the light half and the saturation rises half again. */
   assert.equal(invertLightness("#000", true), "rgba(255, 255, 255, 1)");
   assert.equal(invertLightness("#333", true), "rgba(230, 230, 230, 1)", "a grey name, light");
   assert.equal(invertLightness("#495e91", true), "rgba(174, 189, 227, 1)", "a lake's name, a light blue");
-  assert.equal(invertLightness("#74aee9", true), "rgba(128, 191, 255, 1)", "a river's name, a clear blue at the 75 % floor, not a dark one");
+  assert.equal(
+    invertLightness("#74aee9", true),
+    "rgba(128, 191, 255, 1)",
+    "a river's name, a clear blue at the 75 % floor, not a dark one",
+  );
 });
 
 test("opaque gives a halo full opacity and leaves no halo clear", async () => {
@@ -909,7 +982,15 @@ test("opaque gives a halo full opacity and leaves no halo clear", async () => {
   assert.equal(opaque("rgba(0, 0, 0, 0.7)"), "rgba(0, 0, 0, 1)");
   assert.equal(opaque("#ffffffb3"), "rgba(255, 255, 255, 1)");
   assert.equal(opaque("rgba(0, 0, 0, 0)"), "rgba(0, 0, 0, 0)", "a label without a halo gets none");
-  assert.deepEqual(opaque(["interpolate", ["linear"], ["zoom"], 5, "rgba(0,0,0,0.5)", 10, "#000"]), ["interpolate", ["linear"], ["zoom"], 5, "rgba(0, 0, 0, 1)", 10, "rgba(0, 0, 0, 1)"]);
+  assert.deepEqual(opaque(["interpolate", ["linear"], ["zoom"], 5, "rgba(0,0,0,0.5)", 10, "#000"]), [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    5,
+    "rgba(0, 0, 0, 1)",
+    10,
+    "rgba(0, 0, 0, 1)",
+  ]);
 });
 
 test("over imagery each label's colours turn round in lightness, in an opaque, hard halo, and the standard map gets its own back", async () => {
@@ -917,10 +998,18 @@ test("over imagery each label's colours turn round in lightness, in an opaque, h
   const { invertLightness } = await load("js/map.js");
   const paint = (id, key) => map.getLayer(id).paint[key];
   for (const id of ["glacier-labels", "complex-labels"]) {
-    assert.equal(paint(id, "text-color"), invertLightness("#00668a", true), `${id}: the accent turned round, a light blue`);
+    assert.equal(
+      paint(id, "text-color"),
+      invertLightness("#00668a", true),
+      `${id}: the accent turned round, a light blue`,
+    );
     /* Their white at 70 %, as Liberty's lake names, turns round to an opaque black. */
     assert.equal(paint(id, "text-halo-color"), "rgba(0, 0, 0, 1)", `${id}: opaque black`);
-    assert.equal(paint(id, "text-halo-color"), paint("region-labels-1", "text-halo-color"), `${id}: the region names' halo`);
+    assert.equal(
+      paint(id, "text-halo-color"),
+      paint("region-labels-1", "text-halo-color"),
+      `${id}: the region names' halo`,
+    );
     assert.equal(paint(id, "text-halo-blur"), 0, `${id}: hard, as the other labels`);
   }
   assert.equal(paint("selection-label", "text-color"), "#cc3311", "the selection's label keeps its red");
@@ -928,7 +1017,11 @@ test("over imagery each label's colours turn round in lightness, in an opaque, h
   rgiMap.setBase("standard");
   assert.equal(paint("glacier-labels", "text-halo-blur"), 0, "Liberty's lake-name halo on the standard map");
   assert.equal(paint("glacier-labels", "text-color"), "#00668a", "the page's accent");
-  assert.equal(paint("glacier-labels", "text-halo-color"), "rgba(255,255,255,0.7)", "white at 70 %, as Liberty's lake names");
+  assert.equal(
+    paint("glacier-labels", "text-halo-color"),
+    "rgba(255,255,255,0.7)",
+    "white at 70 %, as Liberty's lake names",
+  );
   assert.equal(paint("complex-labels", "text-color"), "#00668a");
   rgiMap.setBase("imagery");
   assert.equal(paint("glacier-labels", "text-halo-color"), "rgba(0, 0, 0, 1)");

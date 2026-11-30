@@ -22,3 +22,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
+      # Formatting, lint and import order, with annotations on the pull request.
+      - run: npx biome ci

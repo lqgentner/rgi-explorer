@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { loadPage, load } from "./helpers/browser.js";
+import { load, loadPage } from "./helpers/browser.js";
 
 const { document } = await loadPage();
 const { mountCompass, ROTATE_STEP } = await load("js/compass.js");
@@ -76,13 +76,24 @@ test("style.css hides the idle compass on the phone only, and shrinks the deskto
 test("style.css gives the needle a round 20 px target at the centre and the arrows a half each", () => {
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const desktop = css.slice(0, css.indexOf("@media (max-width: 640px) {"));
-  const rule = (selector) => desktop.match(new RegExp(`\\n${selector.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+  const rule = (selector) =>
+    desktop.match(new RegExp(`\\n${selector.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
   const north = rule(".compass-north");
-  for (const declaration of ["position: absolute", "left: 17px", "top: 10px", "width: 20px", "height: 20px", "border-radius: 50%"]) {
+  for (const declaration of [
+    "position: absolute",
+    "left: 17px",
+    "top: 10px",
+    "width: 20px",
+    "height: 20px",
+    "border-radius: 50%",
+  ]) {
     assert.ok(north.includes(declaration), `.compass-north has ${declaration}`);
   }
   assert.ok(rule(".compass-turn").includes("flex: 1"), "each arrow takes half the capsule");
-  assert.ok(rule(".compass-needle").includes("pointer-events: none"), "the 28 px needle doesn't widen the 20 px target");
+  assert.ok(
+    rule(".compass-needle").includes("pointer-events: none"),
+    "the 28 px needle doesn't widen the 20 px target",
+  );
 });
 
 /* style.css without its `@media (hover: hover)` blocks. */

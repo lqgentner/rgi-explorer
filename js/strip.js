@@ -6,7 +6,7 @@
  * layout; the same elements serve both.
  */
 
-import { PHONE, h, icon } from "./ui.js";
+import { h, icon, PHONE } from "./ui.js";
 
 /**
  * @typedef {object} StripItem
@@ -86,7 +86,10 @@ export function mountStrip(photo, { label, onOpen }) {
       if (i === 0) entry.img.removeAttribute("loading");
       else entry.img.setAttribute("loading", "lazy");
       /* The label replaces the image's alt, so it carries what the image shows, then its place. */
-      entry.button.setAttribute("aria-label", items.length > 1 ? `${item.alt}, image ${i + 1} of ${items.length}` : item.alt);
+      entry.button.setAttribute(
+        "aria-label",
+        items.length > 1 ? `${item.alt}, image ${i + 1} of ${items.length}` : item.alt,
+      );
       entry.count?.remove();
       entry.count = items.length > 1 ? h("span", { class: "photo-count" }, `${i + 1} / ${items.length}`) : null;
       if (entry.count) entry.tile.append(entry.count);

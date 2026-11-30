@@ -178,7 +178,17 @@ const startsOnRange = (target) => target.closest?.('input[type="range"]') != nul
 function begin(x, y, time, scroller = null) {
   measure();
   const from = stops[LEVELS.indexOf(level)];
-  gesture = { x, y, axis: null, from, visible: from, speed: dragSpeed(), scroller, scrollFrom: scroller?.scrollTop ?? 0, past: 0 };
+  gesture = {
+    x,
+    y,
+    axis: null,
+    from,
+    visible: from,
+    speed: dragSpeed(),
+    scroller,
+    scrollFrom: scroller?.scrollTop ?? 0,
+    past: 0,
+  };
   gesture.speed.add(y, time);
 }
 

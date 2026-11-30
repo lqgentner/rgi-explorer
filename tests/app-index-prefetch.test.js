@@ -45,7 +45,10 @@ test("the search uses the index already read", async () => {
   input.focus();
   input.value = "aletsch";
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  await waitFor(() => [...document.querySelectorAll("#search li .title")]
-    .some((title) => title.textContent === "Grosser Aletsch Gletscher"));
+  await waitFor(() =>
+    [...document.querySelectorAll("#search li .title")].some(
+      (title) => title.textContent === "Grosser Aletsch Gletscher",
+    ),
+  );
   assert.equal(indexReads(), before);
 });

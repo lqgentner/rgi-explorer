@@ -20,7 +20,8 @@ const protocols = [];
 const since = (mark) => page.map.calls.slice(mark);
 const tile = (z, x, y) => ({ tileID: { canonical: { z, x, y } } });
 const sourceError = () => page.map.fire("error", { error: new Error("503"), sourceId: "data" });
-const tileError = (z, x, y) => page.map.fire("error", { error: new Error("503"), sourceId: "data", tile: tile(z, x, y) });
+const tileError = (z, x, y) =>
+  page.map.fire("error", { error: new Error("503"), sourceId: "data", tile: tile(z, x, y) });
 const tileLoaded = (z, x, y) => page.map.fire("sourcedata", { sourceId: "data", tile: tile(z, x, y) });
 const metadataLoaded = () => page.map.fire("sourcedata", { sourceId: "data", sourceDataType: "metadata" });
 /* The calls the clock makes over `ms`. */
@@ -82,7 +83,12 @@ test("failed tiles reload alone, each once", () => {
   tileError(3, 4, 2);
   tileError(3, 4, 2);
   tileError(3, 5, 2);
-  assert.deepEqual(after(2000), [`refreshTiles data ${JSON.stringify([{ x: 4, y: 2, z: 3 }, { x: 5, y: 2, z: 3 }])}`]);
+  assert.deepEqual(after(2000), [
+    `refreshTiles data ${JSON.stringify([
+      { x: 4, y: 2, z: 3 },
+      { x: 5, y: 2, z: 3 },
+    ])}`,
+  ]);
 });
 
 test("a retried tile that loads starts the wait again at 2 s; another tile does not", () => {

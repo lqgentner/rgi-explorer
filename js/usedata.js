@@ -6,9 +6,22 @@
  * complexes. A dialog on desktop and a pane in the bottom sheet on the phone.
  */
 
-import { regionOfId } from "./state.js";
 import { TIMEOUT_MS } from "./config.js";
-import { closeButton, closeDialog, copyText, externalLink, h, icon, isDialogOpen, modal, openDialog, PHONE, svg, tablist } from "./ui.js";
+import { regionOfId } from "./state.js";
+import {
+  closeButton,
+  closeDialog,
+  copyText,
+  externalLink,
+  h,
+  icon,
+  isDialogOpen,
+  modal,
+  openDialog,
+  PHONE,
+  svg,
+  tablist,
+} from "./ui.js";
 
 const TABS = [
   { id: "python", label: "Python" },
@@ -153,7 +166,12 @@ export function references(catalog) {
     /* A reference needs its text; a DOI the catalog names twice is cited once. */
     if (!text || (doi && seen.has(doi))) continue;
     if (doi) seen.add(doi);
-    refs.push({ label: known?.label ?? entry.label ?? "Publication", text, when: known?.when ?? null, bibtex: known?.bibtex ?? null });
+    refs.push({
+      label: known?.label ?? entry.label ?? "Publication",
+      text,
+      when: known?.when ?? null,
+      bibtex: known?.bibtex ?? null,
+    });
   }
   return refs;
 }
@@ -213,7 +231,7 @@ const TOKENS = {
     ["im", /\b(?:import|from|as)\b/],
     ["kw", /\b(?:def|return|if|else|for|in|and|or|not|with|lambda|None|True|False)\b/],
     ["dv", /\b\d+(?:\.\d+)?\b/],
-    ["op", /==|!=|<=|>=|[=<>+\-*\/]/],
+    ["op", /==|!=|<=|>=|[=<>+\-*/]/],
   ],
   sql: [
     ["co", /--.*/],
@@ -230,7 +248,10 @@ const TOKENS = {
   ],
 };
 const TOKEN_RE = Object.fromEntries(
-  Object.entries(TOKENS).map(([lang, rules]) => [lang, new RegExp(rules.map(([, re]) => `(${re.source})`).join("|"), "g")]),
+  Object.entries(TOKENS).map(([lang, rules]) => [
+    lang,
+    new RegExp(rules.map(([, re]) => `(${re.source})`).join("|"), "g"),
+  ]),
 );
 
 /** `text` as nodes: plain text, and a span for each token of `lang`. */
@@ -251,7 +272,12 @@ export function highlight(text, lang) {
 
 /** A code block in `lang`, with its Copy in the top right corner. */
 const codeBlock = (text, lang, className = "usedata-code", label = "Copy") =>
-  h("div", { class: "usedata-block" }, h("pre", { class: className }, h("code", {}, highlight(text, lang))), copyButton(() => text, label));
+  h(
+    "div",
+    { class: "usedata-block" },
+    h("pre", { class: className }, h("code", {}, highlight(text, lang))),
+    copyButton(() => text, label),
+  );
 
 /** A segmented control as a radio group under a legend. */
 function segmented(name, legend, options, checked) {
@@ -287,7 +313,12 @@ const plus = (x, y) => [
   svg("path", { d: `M${x + 1.5} ${y + 3.25}h3.5M${x + 3.25} ${y + 1.5}v3.5`, stroke: "#fff", "stroke-width": 1.2 }),
 ];
 /* The vertices of the add-vector icon's line: a V and a short tail at the top right. */
-const VERTICES = [[2.5, 2.5], [6, 13], [10, 3], [13.5, 3]];
+const VERTICES = [
+  [2.5, 2.5],
+  [6, 13],
+  [10, 3],
+  [13.5, 3],
+];
 const QGIS_ICONS = {
   tiles: () => [svg("rect", { class: "sheet", x: 1.5, y: 1.5, width: 11, height: 11 }), ...plus(9, 9)],
   vector: () => [
@@ -311,12 +342,33 @@ const qgisButton = (text, kind) =>
  */
 function qgisPanel(guide) {
   const lead = [
-    h("p", { class: "usedata-banner", role: "note" }, h("strong", {}, "Coming soon. "), "The RGI mirror is not in the Portolan registry yet."),
+    h(
+      "p",
+      { class: "usedata-banner", role: "note" },
+      h("strong", {}, "Coming soon. "),
+      "The RGI mirror is not in the Portolan registry yet.",
+    ),
     h(
       "ol",
       { class: "usedata-steps" },
-      h("li", {}, "Install the ", externalLink(PLUGIN_PAGE, "Portolan Registry plugin"), " from ", path("Plugins", "Manage and Install Plugins…"), ". It needs QGIS 3.34 or newer."),
-      h("li", {}, "Open ", path("Web", "Portolan Registry", "Portolan Registry"), " and search for ", h("q", {}, guide.publisher), "."),
+      h(
+        "li",
+        {},
+        "Install the ",
+        externalLink(PLUGIN_PAGE, "Portolan Registry plugin"),
+        " from ",
+        path("Plugins", "Manage and Install Plugins…"),
+        ". It needs QGIS 3.34 or newer.",
+      ),
+      h(
+        "li",
+        {},
+        "Open ",
+        path("Web", "Portolan Registry", "Portolan Registry"),
+        " and search for ",
+        h("q", {}, guide.publisher),
+        ".",
+      ),
       h("li", {}, "Select ", path(guide.folder, guide.collection), "."),
       h("li", {}, "Under Add to map, click ", qgisButton("View on map", "tiles"), "."),
     ),
@@ -326,17 +378,45 @@ function qgisPanel(guide) {
       "View on map adds the whole collection as vector tiles. QGIS fetches only the tiles on screen, so the layer stays fast at every zoom and needs no filter. Switch between the catalog's styles in the layer's Styles menu.",
     ),
     h("h3", { class: "usedata-subhead" }, "Load the attributes"),
-    h("p", { class: "usedata-para" }, "For analysis, load the GeoParquet file instead. It has every attribute and the outlines at full resolution."),
+    h(
+      "p",
+      { class: "usedata-para" },
+      "For analysis, load the GeoParquet file instead. It has every attribute and the outlines at full resolution.",
+    ),
   ];
-  const steps = guide.filter !== undefined
-    ? [
-        h("li", {}, "Under Add to map, open the SQL tab and paste this filter into Rows:", codeBlock(guide.filter, "sql", "usedata-filter-code", "Copy filter")),
-        h("li", {}, "Back on the Load tab, click ", qgisButton("Load data", "vector"), ". The plugin copies the matching rows into a layer."),
-      ]
-    : [h("li", {}, "Under Add to map, click ", qgisButton("Load full data", "vector"), ". The plugin copies every row into a layer.")];
+  const steps =
+    guide.filter !== undefined
+      ? [
+          h(
+            "li",
+            {},
+            "Under Add to map, open the SQL tab and paste this filter into Rows:",
+            codeBlock(guide.filter, "sql", "usedata-filter-code", "Copy filter"),
+          ),
+          h(
+            "li",
+            {},
+            "Back on the Load tab, click ",
+            qgisButton("Load data", "vector"),
+            ". The plugin copies the matching rows into a layer.",
+          ),
+        ]
+      : [
+          h(
+            "li",
+            {},
+            "Under Add to map, click ",
+            qgisButton("Load full data", "vector"),
+            ". The plugin copies every row into a layer.",
+          ),
+        ];
   const rest = [
     h("ol", { class: "usedata-steps", start: 5 }, steps),
-    h("p", { class: "usedata-note" }, "The first time, the plugin asks for DuckDB and shows the command that installs it."),
+    h(
+      "p",
+      { class: "usedata-note" },
+      "The first time, the plugin asks for DuckDB and shows the command that installs it.",
+    ),
     guide.note ? h("p", { class: "usedata-note" }, guide.note) : null,
   ];
   return { lead, rest: rest.filter(Boolean) };
@@ -344,14 +424,23 @@ function qgisPanel(guide) {
 
 function citationPanel(catalog) {
   return [
-    h("p", { class: "usedata-note usedata-lead" }, "If you use RGI 7.0 data in your publication, please cite the RGI references below. This mirror is unofficial and needs no separate citation."),
+    h(
+      "p",
+      { class: "usedata-note usedata-lead" },
+      "If you use RGI 7.0 data in your publication, please cite the RGI references below. This mirror is unofficial and needs no separate citation.",
+    ),
     references(catalog).map((ref) =>
       h(
         "section",
         { class: "usedata-ref" },
         h("h3", {}, ref.label),
         ref.when ? h("p", { class: "usedata-when" }, ref.when) : null,
-        h("div", { class: "usedata-block" }, h("p", { class: "usedata-cite" }, ref.text), copyButton(() => ref.text, "Copy citation")),
+        h(
+          "div",
+          { class: "usedata-block" },
+          h("p", { class: "usedata-cite" }, ref.text),
+          copyButton(() => ref.text, "Copy citation"),
+        ),
         ref.bibtex ? codeBlock(ref.bibtex, "bibtex", "usedata-bibtex", "Copy BibTeX") : null,
       ),
     ),
@@ -404,7 +493,12 @@ export function mountUseData(root, { catalog, sheet = root, onToggle }) {
     tools.node,
     panel,
   ];
-  const pane = h("div", { class: "usedata usedata-pane", role: "dialog", "aria-labelledby": `${id}-title`, hidden: true });
+  const pane = h("div", {
+    class: "usedata usedata-pane",
+    role: "dialog",
+    "aria-labelledby": `${id}-title`,
+    hidden: true,
+  });
   const dialog = h("dialog", { class: "modal usedata", "aria-labelledby": `${id}-title` });
   sheet.append(pane);
   root.append(dialog);
@@ -428,7 +522,12 @@ export function mountUseData(root, { catalog, sheet = root, onToggle }) {
       body.replaceChildren(...citationPanel(catalog).flat());
       return;
     }
-    const result = snippet(/** @type {{tool: "python"|"duckdb"|"qgis", scope: string}} */ (choice), target, catalog, bytes ?? undefined);
+    const result = snippet(
+      /** @type {{tool: "python"|"duckdb"|"qgis", scope: string}} */ (choice),
+      target,
+      catalog,
+      bytes ?? undefined,
+    );
     if (choice.tool === "qgis") {
       const { lead: before, rest } = qgisPanel(result);
       lead.replaceChildren(...before);
@@ -441,8 +540,14 @@ export function mountUseData(root, { catalog, sheet = root, onToggle }) {
   }
 
   const isOpen = () => (container === pane ? !pane.hidden : isDialogOpen(dialog));
-  const show = () => (container === pane ? (pane.hidden = false) : openDialog(dialog));
-  const hide = () => (container === pane ? (pane.hidden = true) : closeDialog(dialog));
+  const show = () => {
+    if (container === pane) pane.hidden = false;
+    else openDialog(dialog);
+  };
+  const hide = () => {
+    if (container === pane) pane.hidden = true;
+    else closeDialog(dialog);
+  };
   const surface = modal({ nodes: [pane, dialog], isOpen, show, hide, onToggle, backdrop: true });
 
   /* Move the content to the layout's container, open there if it was open: no close and open to hear. */

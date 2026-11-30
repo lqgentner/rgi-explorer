@@ -62,7 +62,7 @@ const LEAF_AT = 127 + 5 + 2;
 function serve(failing) {
   const bytes = archive();
   const reads = [];
-  globalThis.fetch = async (url, { headers }) => {
+  globalThis.fetch = async (_url, { headers }) => {
     const [, start, end] = /bytes=(\d+)-(\d+)/.exec(new Headers(headers).get("range")).map(Number);
     reads.push(start);
     if (failing.delete(start)) return new Response(null, { status: 503 });

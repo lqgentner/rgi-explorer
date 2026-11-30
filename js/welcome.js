@@ -5,7 +5,7 @@
  */
 
 import { formatInt } from "./columns.js";
-import { PHONE, closeButton, externalLink, h, icon } from "./ui.js";
+import { closeButton, externalLink, h, icon, PHONE } from "./ui.js";
 
 const KEY = "rgi-explorer:welcome";
 const USER_GUIDE = "https://rgidata.org/user_guide/";
@@ -47,7 +47,13 @@ export function mountWelcome(root, { title, autoShow, onTour }) {
     { class: "welcome", "aria-labelledby": "welcome-title", hidden: true },
     h("h2", { id: "welcome-title" }, title),
     /* One paragraph, to save a line on the phone. */
-    h("p", {}, "Search for a glacier or click one on the map. New to RGI? ", externalLink(USER_GUIDE, "Read the user guide"), "."),
+    h(
+      "p",
+      {},
+      "Search for a glacier or click one on the map. New to RGI? ",
+      externalLink(USER_GUIDE, "Read the user guide"),
+      ".",
+    ),
     h("div", { class: "welcome-actions" }, tour),
     close,
   );
@@ -85,7 +91,11 @@ export function mountWelcome(root, { title, autoShow, onTour }) {
  * @returns {{button: HTMLButtonElement}}
  */
 export function mountHelp({ desktop, phone }, { onHelp }) {
-  const button = h("button", { type: "button", class: "help-btn", "aria-label": "Help", title: "Help" }, icon("circle-question-mark"));
+  const button = h(
+    "button",
+    { type: "button", class: "help-btn", "aria-label": "Help", title: "Help" },
+    icon("circle-question-mark"),
+  );
   button.addEventListener("click", () => onHelp());
   const place = () => {
     if (PHONE.matches) phone.prepend(button);

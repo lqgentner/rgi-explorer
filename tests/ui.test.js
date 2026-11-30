@@ -35,11 +35,13 @@ test("no module in js/ writes a style attribute", () => {
   const dir = path.join(REPO, "js");
   const found = [];
   for (const name of fs.readdirSync(dir).filter((file) => file.endsWith(".js"))) {
-    fs.readFileSync(path.join(dir, name), "utf8").split("\n").forEach((line, i) => {
-      if (/["']?\bstyle["']?\s*:\s*["'`]/.test(line) || /setAttribute(NS)?\([^)]*["']style["']/.test(line)) {
-        found.push(`js/${name}:${i + 1}: ${line.trim()}`);
-      }
-    });
+    fs.readFileSync(path.join(dir, name), "utf8")
+      .split("\n")
+      .forEach((line, i) => {
+        if (/["']?\bstyle["']?\s*:\s*["'`]/.test(line) || /setAttribute(NS)?\([^)]*["']style["']/.test(line)) {
+          found.push(`js/${name}:${i + 1}: ${line.trim()}`);
+        }
+      });
   }
   assert.deepEqual(found, []);
 });
@@ -49,14 +51,22 @@ test("PHONE asks the 640px query the stylesheet uses", () => {
 });
 
 test("icon names a symbol in the Lucide sprite, for any icon", () => {
-  for (const name of ["layers-2", "search", "x", "info", "copy", "share-2", "maximize", "box", "chevron-down", "mountain"]) {
+  for (const name of [
+    "layers-2",
+    "search",
+    "x",
+    "info",
+    "copy",
+    "share-2",
+    "maximize",
+    "box",
+    "chevron-down",
+    "mountain",
+  ]) {
     const svg = ui.icon(name);
     assert.equal(svg.namespaceURI, "http://www.w3.org/2000/svg");
     assert.equal(svg.tagName, "svg");
-    assert.equal(
-      svg.querySelector("use").getAttribute("href"),
-      `node_modules/lucide-static/sprite.svg#${name}`,
-    );
+    assert.equal(svg.querySelector("use").getAttribute("href"), `node_modules/lucide-static/sprite.svg#${name}`);
   }
 });
 
@@ -81,33 +91,63 @@ test("closeButton is a named round ✕, with its place's class and the tour's na
 
 test("copyText says whether the clipboard took the text", async () => {
   const written = [];
-  Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async (t) => void written.push(t) } });
+  Object.defineProperty(globalThis.navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (t) => void written.push(t) },
+  });
   assert.equal(await ui.copyText("a"), true);
-  Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("denied"); } } });
+  Object.defineProperty(globalThis.navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: async () => {
+        throw new Error("denied");
+      },
+    },
+  });
   assert.equal(await ui.copyText("b"), false);
   assert.deepEqual(written, ["a"]);
 });
 
 test("tablist: one Tab stop, arrows that wrap, Home and End, and a click, each heard as a pick", () => {
   const picks = [];
-  const items = [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }];
-  const list = ui.tablist(items, { prefix: "t", label: "Things", controls: (id) => `panel-${id}`, onPick: (id, focus) => {
-    picks.push([id, focus]);
-    list.select(id, focus);
-  } });
+  const items = [
+    { id: "a", label: "A" },
+    { id: "b", label: "B" },
+    { id: "c", label: "C" },
+  ];
+  const list = ui.tablist(items, {
+    prefix: "t",
+    label: "Things",
+    controls: (id) => `panel-${id}`,
+    onPick: (id, focus) => {
+      picks.push([id, focus]);
+      list.select(id, focus);
+    },
+  });
   doc.body.append(list.node);
   list.select("a");
   assert.equal(list.node.getAttribute("role"), "tablist");
   assert.equal(list.node.getAttribute("aria-label"), "Things");
-  assert.deepEqual(Object.values(list.tabs).map((t) => [t.id, t.getAttribute("aria-controls"), t.tabIndex]),
-    [["t-tab-a", "panel-a", 0], ["t-tab-b", "panel-b", -1], ["t-tab-c", "panel-c", -1]]);
+  assert.deepEqual(
+    Object.values(list.tabs).map((t) => [t.id, t.getAttribute("aria-controls"), t.tabIndex]),
+    [
+      ["t-tab-a", "panel-a", 0],
+      ["t-tab-b", "panel-b", -1],
+      ["t-tab-c", "panel-c", -1],
+    ],
+  );
   assert.equal(key(list.tabs.a, "ArrowLeft").defaultPrevented, true);
   assert.equal(doc.activeElement, list.tabs.c, "the arrows wrap round and focus the tab");
   key(list.tabs.c, "Home");
   key(list.tabs.a, "End");
   list.tabs.b.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
   assert.equal(key(list.tabs.b, "Enter").defaultPrevented, false, "other keys pass");
-  assert.deepEqual(picks, [["c", true], ["a", true], ["c", true], ["b", false]]);
+  assert.deepEqual(picks, [
+    ["c", true],
+    ["a", true],
+    ["c", true],
+    ["b", false],
+  ]);
   assert.equal(list.tabs.b.getAttribute("aria-selected"), "true");
   list.node.remove();
 });
@@ -167,9 +207,16 @@ test("modal runs a dialog's cancel and Escape through onEscape, and its backdrop
     backdrop: true,
   });
   const otherNode = ui.h("dialog");
-  const other = ui.modal({ nodes: [otherNode], isOpen: () => true, show() {}, hide() {}, onEscape: () => (escapes += 1) });
+  const other = ui.modal({
+    nodes: [otherNode],
+    isOpen: () => true,
+    show() {},
+    hide() {},
+    onEscape: () => (escapes += 1),
+  });
   dialog.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300 });
-  const at = (type, x, y, target = dialog) => target.dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientX: x, clientY: y }));
+  const at = (type, x, y, target = dialog) =>
+    target.dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientX: x, clientY: y }));
 
   surface.open();
   const cancel = new window.Event("cancel", { cancelable: true });

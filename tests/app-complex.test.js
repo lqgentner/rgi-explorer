@@ -17,9 +17,15 @@ const COMPLEX = "RGI2000-v7.0-C-11-01323";
 /* The whole complex, with half its size free on every side. */
 const around = ([[x0, y0], [x1, y1]]) => {
   const [dx, dy] = [(x1 - x0) * 0.5, (y1 - y0) * 0.5];
-  return [[x0 - dx, y0 - dy], [x1 + dx, y1 + dy]];
+  return [
+    [x0 - dx, y0 - dy],
+    [x1 + dx, y1 + dy],
+  ];
 };
-const COMPLEX_BBOX = around([[7.931361, 46.397437], [8.31, 46.61]]);
+const COMPLEX_BBOX = around([
+  [7.931361, 46.397437],
+  [8.31, 46.61],
+]);
 
 const page = await loadPage({
   url: `https://lqgentner.github.io/rgi-explorer/?glacier=${ALETSCH}`,
@@ -40,17 +46,22 @@ const params = () => new URL(window.location.href).searchParams;
 const glacierCard = () => $("#card section.card:not(.complex-card)");
 const complexCard = () => $("#card section.complex-card");
 const rowOfLabel = (label) =>
-  [...glacierCard().querySelectorAll(".row")].find((r) => r.querySelector(".row-label").firstChild.textContent === label);
+  [...glacierCard().querySelectorAll(".row")].find(
+    (r) => r.querySelector(".row-label").firstChild.textContent === label,
+  );
 const cells = () =>
-  [...complexCard().querySelectorAll("table.members tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent));
+  [...complexCard().querySelectorAll("table.members tbody tr")].map((tr) =>
+    [...tr.children].map((td) => td.textContent),
+  );
 
 async function searchAndPick(text, title) {
   const input = $("#search input");
   input.focus();
   input.value = text;
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === title));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find((li) => li.querySelector(".title").textContent === title),
+  );
   click(row);
 }
 
@@ -79,12 +90,16 @@ test("the member table lists both glaciers, largest first", async () => {
     ["Grosser Aletsch Gletscher", ALETSCH, "81.8"],
     ["", "RGI2000-v7.0-G-11-00003", "1.50"],
   ]);
-  const glaciers = [...complexCard().querySelectorAll(".key-tile")].find((tile) => tile.querySelector(".row-label").firstChild.textContent === "Glaciers");
+  const glaciers = [...complexCard().querySelectorAll(".key-tile")].find(
+    (tile) => tile.querySelector(".row-label").firstChild.textContent === "Glaciers",
+  );
   assert.equal(glaciers.querySelector(".key-value").textContent, "2");
 });
 
 test("opening a member glacier closes the complex", async () => {
-  const member = [...complexCard().querySelectorAll("table.members button")].find((b) => b.textContent === "RGI2000-v7.0-G-11-00003");
+  const member = [...complexCard().querySelectorAll("table.members button")].find(
+    (b) => b.textContent === "RGI2000-v7.0-G-11-00003",
+  );
   click(member);
   await waitFor(() => glacierCard().querySelector(".card-title")?.textContent === "RGI2000-v7.0-G-11-00003");
   assert.equal(glacierCard().hidden, false);
@@ -97,7 +112,9 @@ test("opening a member glacier closes the complex", async () => {
 
 test("search opens a complex by its ID", async () => {
   await searchAndPick("C-11-00001", "RGI2000-v7.0-C-11-00001");
-  await waitFor(() => !complexCard().hidden && complexCard().querySelector(".card-title").textContent === "RGI2000-v7.0-C-11-00001");
+  await waitFor(
+    () => !complexCard().hidden && complexCard().querySelector(".card-title").textContent === "RGI2000-v7.0-C-11-00001",
+  );
   assert.equal(glacierCard().hidden, true);
   assert.equal(params().get("complex"), "RGI2000-v7.0-C-11-00001");
   assert.deepEqual(map.getLayer("complex-outline").filter, ["==", ["get", "rgi_id"], "RGI2000-v7.0-C-11-00001"]);
@@ -116,7 +133,12 @@ test("the search box names the open panel however it was opened", async () => {
   await waitFor(() => !complexCard().hidden);
   assert.equal(input.value, "RGI2000-v7.0-C-11-00001", "the complex opened from the card");
 
-  map.rendered = [{ layer: { id: "glaciers-fill" }, properties: { rgi_id: ALETSCH, display_name: "Grosser Aletsch Gletscher", o1region: "11" } }];
+  map.rendered = [
+    {
+      layer: { id: "glaciers-fill" },
+      properties: { rgi_id: ALETSCH, display_name: "Grosser Aletsch Gletscher", o1region: "11" },
+    },
+  ];
   map.getCanvas().focus?.();
   input.blur();
   map.fire("click", { point: { x: 200, y: 200 } });
@@ -133,10 +155,12 @@ test("a map click leaves the complex", async () => {
 
   await searchAndPick("C-11-01323", COMPLEX);
   await waitFor(() => !complexCard().hidden);
-  map.rendered = [{
-    layer: { id: "glaciers-fill" },
-    properties: { rgi_id: "RGI2000-v7.0-G-11-00001", display_name: "Morteratsch", o1region: "11" },
-  }];
+  map.rendered = [
+    {
+      layer: { id: "glaciers-fill" },
+      properties: { rgi_id: "RGI2000-v7.0-G-11-00001", display_name: "Morteratsch", o1region: "11" },
+    },
+  ];
   map.fire("click", { point: { x: 200, y: 200 } });
   assert.equal(glacierCard().querySelector(".card-title").textContent, "Morteratsch");
   assert.equal(complexCard().hidden, true);

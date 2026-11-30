@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { FakeMap, loadPage, load } from "./helpers/browser.js";
+import { FakeMap, load, loadPage } from "./helpers/browser.js";
 
 const { window, document } = await loadPage();
 const { mountLayers, mountTerrain, mountZoom } = await load("js/layers.js");
@@ -30,8 +30,7 @@ const hover = (root, type = "pointerenter") => root.firstElementChild.dispatchEv
 const CSS = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
 /** The body of the first rule in `css` whose selectors are exactly `selectors`, one per line. */
 function rule(selectors, css = CSS) {
-  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const head = new RegExp(`(^|\\n)[ \\t]*${selectors.map(escape).join(",\\s*")}\\s*\\{`);
+  const head = new RegExp(`(^|\\n)[ \\t]*${selectors.map(RegExp.escape).join(",\\s*")}\\s*\\{`);
   const match = head.exec(css);
   assert.ok(match, `no rule for ${selectors.join(", ")}`);
   const start = match.index + match[0].length;
@@ -51,7 +50,11 @@ test("the desktop drawer gives its toggles one width, as wide as the longest lab
   assert.match(rule([".layers-panel"]), /(^|[\s;])width:\s*max-content;/);
   const toggle = rule([".layers .layer-toggle"]);
   assert.match(toggle, /white-space:\s*nowrap;/);
-  assert.match(toggle, /(^|[\s;])width:\s*auto;/, "the column sets the width, so a long label never runs into the next");
+  assert.match(
+    toggle,
+    /(^|[\s;])width:\s*auto;/,
+    "the column sets the width, so a long label never runs into the next",
+  );
 });
 
 test("a tile's name holds room for its bold self, so pressing a toggle moves no column", () => {
@@ -71,7 +74,14 @@ test("each region line in the preview holds whole dashes from end to end, with g
   const { root } = layers();
   const lines = [...root.querySelectorAll('.layer-toggle[data-name="regions"] path[stroke-dasharray]')];
   assert.ok(lines.length >= 8, "the region's four sides and its subregions' lines");
-  assert.ok(lines.every((l) => l.getAttribute("stroke-dasharray").split(" ").every((n) => Number(n) > 0)));
+  assert.ok(
+    lines.every((l) =>
+      l
+        .getAttribute("stroke-dasharray")
+        .split(" ")
+        .every((n) => Number(n) > 0),
+    ),
+  );
   for (const line of lines) {
     assert.equal(line.getAttribute("stroke-linecap"), "square");
     const [x1, y1, x2, y2] = line.getAttribute("d").slice(1).split(/[ L]/).map(Number);
@@ -131,11 +141,10 @@ test("setBase swaps the thumbnail without calling onBase", () => {
 test("toggles are pressed buttons that call onToggle, and setLayers syncs them", () => {
   const { root, calls, api } = layers();
   const toggle = (label) => [...root.querySelectorAll(".layer-toggle")].find((b) => b.textContent.includes(label));
-  assert.deepEqual([...root.querySelectorAll(".layer-toggle")].map((b) => b.querySelector(".layer-name").textContent), [
-    "Glacier regions",
-    "Centerlines",
-    "Intersects",
-  ]);
+  assert.deepEqual(
+    [...root.querySelectorAll(".layer-toggle")].map((b) => b.querySelector(".layer-name").textContent),
+    ["Glacier regions", "Centerlines", "Intersects"],
+  );
   assert.ok(toggle("Centerlines").querySelector("svg"));
   assert.equal(toggle("Glacier regions").getAttribute("aria-pressed"), "true");
   toggle("Intersects").click();
@@ -204,7 +213,6 @@ test("the zoom buttons zoom the map", () => {
   const text = [...root.querySelectorAll("button")].map((button) => button.textContent);
   assert.deepEqual(text, ["+", "\u2212"], "set in 3D's font, not icons");
 });
-
 
 function terrain(start = false) {
   const root = document.createElement("div");
@@ -277,7 +285,9 @@ test("Escape closes the control and returns focus to the thumbnail", () => {
   const { root } = layers();
   document.body.append(root);
   hover(root);
-  root.querySelector(".layer-toggle").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  root
+    .querySelector(".layer-toggle")
+    .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   assert.equal(root.querySelector(".layers-panel").hasAttribute("inert"), true);
   assert.equal(document.activeElement, root.querySelector(".layers-thumb"));
   root.remove();

@@ -6,7 +6,6 @@ import { test } from "node:test";
 import { load, loadPage } from "./helpers/browser.js";
 import { fixtureCatalog } from "./helpers/served.js";
 
-
 const { document, window, setPhone } = await loadPage({ phone: true });
 const { loadCatalog } = await load("js/catalog.js");
 const { snippet, mountUseData } = await load("js/usedata.js");
@@ -23,8 +22,10 @@ test("the phone opens a pane in the sheet with the same snippet", () => {
   useData.open(ALETSCH);
   assert.equal(pane.hidden, false);
   assert.equal(pane.getAttribute("role"), "dialog");
-  assert.equal(pane.querySelector(".usedata-code code").textContent,
-    snippet({ tool: "python", scope: "glacier" }, ALETSCH, catalog).code);
+  assert.equal(
+    pane.querySelector(".usedata-code code").textContent,
+    snippet({ tool: "python", scope: "glacier" }, ALETSCH, catalog).code,
+  );
 
   pane.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   assert.equal(pane.hidden, true);
@@ -38,8 +39,12 @@ test("an open offer moves between the pane and the dialog when the layout change
   const useData = mountUseData(document.body, { catalog, sheet });
   const pane = [...sheet.querySelectorAll(".usedata-pane")].at(-1);
   const dialog = [...document.querySelectorAll("dialog.usedata")].at(-1);
-  dialog.showModal ??= function () { this.setAttribute("open", ""); };
-  dialog.close ??= function () { this.removeAttribute("open"); };
+  dialog.showModal ??= function () {
+    this.setAttribute("open", "");
+  };
+  dialog.close ??= function () {
+    this.removeAttribute("open");
+  };
   useData.open(ALETSCH);
   pane.querySelector('input[value="region"]').click();
 
@@ -64,8 +69,12 @@ test("a move hears no close and open, and takes keyboard focus along", () => {
   const useData = mountUseData(document.body, { catalog, sheet, onToggle: (open) => toggles.push(open) });
   const pane = [...sheet.querySelectorAll(".usedata-pane")].at(-1);
   const dialog = [...document.querySelectorAll("dialog.usedata")].at(-1);
-  dialog.showModal ??= function () { this.setAttribute("open", ""); };
-  dialog.close ??= function () { this.removeAttribute("open"); };
+  dialog.showModal ??= function () {
+    this.setAttribute("open", "");
+  };
+  dialog.close ??= function () {
+    this.removeAttribute("open");
+  };
   useData.open(ALETSCH);
   assert.ok(pane.contains(document.activeElement), "open, focus starts on the pane's tab");
 

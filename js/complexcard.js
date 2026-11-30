@@ -5,10 +5,10 @@
  */
 
 import { cardFrame, imageryItem, imageryViewerItem, infoButton, keyGrid, placeholder } from "./card.js";
-import { mountStrip } from "./strip.js";
-import { GROUP_TITLES, complexRows, formatArea, regionFullName } from "./columns.js";
+import { complexRows, formatArea, GROUP_TITLES, regionFullName } from "./columns.js";
 import { regionOfId } from "./state.js";
-import { PHONE, h } from "./ui.js";
+import { mountStrip } from "./strip.js";
+import { h, PHONE } from "./ui.js";
 import { openViewer } from "./viewer.js";
 
 const AREA_UNIT = "km²";
@@ -38,9 +38,13 @@ export function mountComplexCard(root, ctx) {
   });
   const strip = mountStrip(photo, {
     label: "Complex image",
-    onOpen: (index, button) => {
+    onOpen: (_index, button) => {
       const bbox = current?.props?.bbox;
-      if (bbox) openViewer([imageryViewerItem(bbox, "Satellite imagery of the complex")], 0, { onClose: (i) => strip.show(i), returnFocus: (i) => strip.buttonAt(i) ?? button });
+      if (bbox)
+        openViewer([imageryViewerItem(bbox, "Satellite imagery of the complex")], 0, {
+          onClose: (i) => strip.show(i),
+          returnFocus: (i) => strip.buttonAt(i) ?? button,
+        });
     },
   });
   const empty = placeholder();
@@ -67,44 +71,70 @@ export function mountComplexCard(root, ctx) {
     }
     const row = (r) => {
       const [info, popover] = infoButton(r.label, r.description);
-      return h("div", { class: "row" },
+      return h(
+        "div",
+        { class: "row" },
         h("div", { class: "row-label" }, r.label),
         h("div", { class: "row-value" }, r.value),
         info,
-        popover);
+        popover,
+      );
     };
     facts.replaceChildren(
-      ...complexRows(props, ctx.catalog.complexColumns ?? new Map(), ctx.regions).map(({ group, rows }) => {
-        if (group === "key") return keyGrid(rows);
-        if (!rows.length) return null;
-        return h("section", { class: `group group-${group}` }, h("h3", {}, GROUP_TITLES[group]), rows.map(row));
-      }).filter(Boolean),
+      ...complexRows(props, ctx.catalog.complexColumns ?? new Map(), ctx.regions)
+        .map(({ group, rows }) => {
+          if (group === "key") return keyGrid(rows);
+          if (!rows.length) return null;
+          return h("section", { class: `group group-${group}` }, h("h3", {}, GROUP_TITLES[group]), rows.map(row));
+        })
+        .filter(Boolean),
     );
   }
 
   function renderMembers() {
     const list = current.members;
     if (!list) {
-      members.replaceChildren(...(current.state === "loading" ? [h("h3", {}, "Glaciers"), h("p", { class: "muted" }, "Loading…")] : []));
+      members.replaceChildren(
+        ...(current.state === "loading" ? [h("h3", {}, "Glaciers"), h("p", { class: "muted" }, "Loading…")] : []),
+      );
       return;
     }
     const rows = list.map((member) => {
-      const tr = h("tr", {},
+      const tr = h(
+        "tr",
+        {},
         h("td", { class: "name", title: member.name ?? "" }, member.name ?? ""),
         h("td", {}, h("button", { type: "button", class: "link" }, member.rgiId)),
-        h("td", { class: "num" }, Number.isFinite(member.area) ? formatArea(member.area) : ""));
+        h("td", { class: "num" }, Number.isFinite(member.area) ? formatArea(member.area) : ""),
+      );
       /* The ID's button and the rest of the row open the glacier alike. */
       tr.addEventListener("click", () => ctx.onOpenGlacier?.(member.rgiId));
       return tr;
     });
     members.replaceChildren(
       h("h3", {}, "Glaciers"),
-      h("div", { class: "members-scroll" },
-        h("table", { class: "members" },
+      h(
+        "div",
+        { class: "members-scroll" },
+        h(
+          "table",
+          { class: "members" },
           /* Fixed columns: the ID and the area keep their width and a long name is cut short. */
           h("colgroup", {}, h("col", { class: "name" }), h("col", { class: "id" }), h("col", { class: "num" })),
-          h("thead", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "RGI ID"), h("th", { class: "num" }, "Area", h("br"), AREA_UNIT))),
-          h("tbody", {}, rows))),
+          h(
+            "thead",
+            {},
+            h(
+              "tr",
+              {},
+              h("th", {}, "Name"),
+              h("th", {}, "RGI ID"),
+              h("th", { class: "num" }, "Area", h("br"), AREA_UNIT),
+            ),
+          ),
+          h("tbody", {}, rows),
+        ),
+      ),
     );
   }
 
@@ -117,7 +147,18 @@ export function mountComplexCard(root, ctx) {
       mine.cropFailed = true;
       renderPhoto();
     };
-    strip.update(bbox && !mine.cropFailed ? [imageryItem(bbox, { key: `imagery:${mine.id}`, crop: ctx.crop, alt: "Satellite imagery of the complex", onError })] : []);
+    strip.update(
+      bbox && !mine.cropFailed
+        ? [
+            imageryItem(bbox, {
+              key: `imagery:${mine.id}`,
+              crop: ctx.crop,
+              alt: "Satellite imagery of the complex",
+              onError,
+            }),
+          ]
+        : [],
+    );
     if (mine.cropFailed) photo.append(empty);
     else empty.remove();
   }

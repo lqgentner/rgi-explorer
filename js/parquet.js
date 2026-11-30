@@ -159,7 +159,7 @@ const collect = (cache, columns) =>
  */
 function readGroup(handle, columns, group, keep) {
   const { groups, done } = caches.get(handle);
-  let cache = groups.get(group) ?? new Map();
+  const cache = groups.get(group) ?? new Map();
   if (keep) {
     groups.delete(group);
     groups.set(group, cache);

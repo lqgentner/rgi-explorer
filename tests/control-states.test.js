@@ -8,10 +8,17 @@ const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
 const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
 
 /* Every button over the map: zoom, 3D, locate, help, the phone's Layers and credits, the compass's three. */
-const CONTROLS = [".zoom-btn", ".terrain-btn", ".locate-btn", ".help-btn", ".round-button", ".credits-button", ".compass button"];
+const CONTROLS = [
+  ".zoom-btn",
+  ".terrain-btn",
+  ".locate-btn",
+  ".help-btn",
+  ".round-button",
+  ".credits-button",
+  ".compass button",
+];
 const list = (state, indent = "") => CONTROLS.map((selector) => `${selector}${state}`).join(`,\n${indent}`);
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const rule = (selectors) => new RegExp(`(^|\\n)\\s*${escape(selectors)} \\{([^}]*)\\}`).exec(css)?.[2] ?? "";
+const rule = (selectors) => new RegExp(`(^|\\n)\\s*${RegExp.escape(selectors)} \\{([^}]*)\\}`).exec(css)?.[2] ?? "";
 
 test("a real hover darkens each control a step, and no tap leaves it behind", () => {
   const at = css.indexOf(list(":hover", "  "));
@@ -23,7 +30,11 @@ test("a real hover darkens each control a step, and no tap leaves it behind", ()
 test("a press darkens each control a step further, on touch too", () => {
   assert.match(rule(list(":active")), /background: var\(--surface-3\);/);
   assert.match(rule(list("")), /-webkit-tap-highlight-color: transparent;/, "no browser highlight beside it");
-  assert.match(app, /document\.addEventListener\("touchstart", \(\) => \{\}, \{ passive: true \}\);/, "iOS Safari's :active");
+  assert.match(
+    app,
+    /document\.addEventListener\("touchstart", \(\) => \{\}, \{ passive: true \}\);/,
+    "iOS Safari's :active",
+  );
 });
 
 test("the phone's frosted help button takes the same steps in its tint", () => {
@@ -35,7 +46,9 @@ test("the phone's frosted help button takes the same steps in its tint", () => {
 
 test("no other rule gives a control its own hover or press", () => {
   for (const selector of CONTROLS) {
-    const states = (css.match(new RegExp(`${escape(selector)}:(hover|active)[^{]*\\{[^}]*background`, "g")) ?? [])
+    const states = (
+      css.match(new RegExp(`${RegExp.escape(selector)}:(hover|active)[^{]*\\{[^}]*background`, "g")) ?? []
+    )
       /* The phone's help button clears its own background; the test above checks it. */
       .filter((state) => !/^\.help-btn:(hover|active) \{\s*background$/.test(state));
     assert.equal(states.length, 2, `${selector}: ${states.join(" | ")}`);
@@ -53,7 +66,11 @@ test("no hover anywhere outlives a tap: every :hover rule sits inside (hover: ho
   const open = [];
   const outside = [];
   for (const [index, line] of css.split("\n").entries()) {
-    if (/:hover/.test(line) && !/^(\/\*|\*)/.test(line.trim()) && !open.some((head) => head.includes("@media (hover: hover)"))) {
+    if (
+      /:hover/.test(line) &&
+      !/^(\/\*|\*)/.test(line.trim()) &&
+      !open.some((head) => head.includes("@media (hover: hover)"))
+    ) {
       outside.push(`${index + 1}: ${line.trim()}`);
     }
     for (const char of line) {

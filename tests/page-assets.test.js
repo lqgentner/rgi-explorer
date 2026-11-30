@@ -19,11 +19,9 @@ const html = read("index.html");
 const css = read("style.css");
 const page = () => new JSDOM(html).window.document;
 
-const importMap = (document) =>
-  JSON.parse(document.querySelector('script[type="importmap"]').textContent);
+const importMap = (document) => JSON.parse(document.querySelector('script[type="importmap"]').textContent);
 
-const policy = () =>
-  page().querySelector('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+const policy = () => page().querySelector('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
 
 /** The sources of one CSP directive that are remote hosts. */
 const cspHosts = (directive) =>
@@ -39,9 +37,7 @@ function localReferences() {
   const document = page();
   const values = [
     ...Object.values(importMap(document).imports),
-    ...[...document.querySelectorAll("[src], [href]")].map(
-      (el) => el.getAttribute("src") ?? el.getAttribute("href"),
-    ),
+    ...[...document.querySelectorAll("[src], [href]")].map((el) => el.getAttribute("src") ?? el.getAttribute("href")),
   ];
   const local = values.filter((value) => value && !/^[a-z]+:|^\/\//i.test(value));
   return [...new Set(local.map((value) => value.replace(/^\.\//, "")))];
@@ -65,10 +61,7 @@ test("every file the page references is in the repository", () => {
   assert.ok(refs.includes("style.css"), "the stylesheet is one of them");
 
   for (const ref of refs) {
-    assert.ok(
-      fs.existsSync(path.join(REPO, ref)),
-      `index.html asks for ${ref}, which is missing; run npm ci`,
-    );
+    assert.ok(fs.existsSync(path.join(REPO, ref)), `index.html asks for ${ref}, which is missing; run npm ci`);
   }
 });
 
@@ -94,14 +87,7 @@ test("every import-map address is a relative URL", () => {
 test("every library the page loads is a runtime dependency in package.json", () => {
   const manifest = JSON.parse(read("package.json"));
   const names = [...new Set(libraries().map(packageName))].sort();
-  assert.deepEqual(names, [
-    "@leeoniya/ufuzzy",
-    "fflate",
-    "fzstd",
-    "hyparquet",
-    "maplibre-gl",
-    "pmtiles",
-  ]);
+  assert.deepEqual(names, ["@leeoniya/ufuzzy", "fflate", "fzstd", "hyparquet", "maplibre-gl", "pmtiles"]);
   for (const name of names) {
     assert.ok(manifest.dependencies?.[name], `package.json does not depend on ${name}`);
   }
@@ -146,7 +132,10 @@ test("the libraries export what the page calls", async () => {
   }
   // The globals script names what the modules read.
   const globals = /Object\.assign\(globalThis, \{([^}]*)\}\)/.exec(html)[1];
-  assert.deepEqual(globals.split(",").map((name) => name.trim()), ["maplibregl", "pmtiles", "hyparquet"]);
+  assert.deepEqual(
+    globals.split(",").map((name) => name.trim()),
+    ["maplibregl", "pmtiles", "hyparquet"],
+  );
 });
 
 /* BSD, MIT, ISC and OFL require the notice wherever the code is redistributed. */
@@ -240,7 +229,10 @@ test("every js/ module but app.js is preloaded", () => {
 
 test("no module is preloaded twice", () => {
   const hrefs = [...page().querySelectorAll('link[rel="modulepreload"]')].map((link) => link.getAttribute("href"));
-  assert.deepEqual(hrefs.filter((href, i) => hrefs.indexOf(href) !== i), []);
+  assert.deepEqual(
+    hrefs.filter((href, i) => hrefs.indexOf(href) !== i),
+    [],
+  );
 });
 
 test("the page has the containers the modules fill", () => {
@@ -270,7 +262,18 @@ test("the service worker is registered by a relative path", () => {
 
 test("the icon sprite holds the icons the interface uses", () => {
   const sprite = read("node_modules/lucide-static/sprite.svg");
-  for (const name of ["layers-2", "search", "x", "info", "copy", "share-2", "maximize", "box", "chevron-down", "arrow-left"]) {
+  for (const name of [
+    "layers-2",
+    "search",
+    "x",
+    "info",
+    "copy",
+    "share-2",
+    "maximize",
+    "box",
+    "chevron-down",
+    "arrow-left",
+  ]) {
     assert.ok(sprite.includes(`id="${name}"`), `Lucide has no icon ${name}`);
   }
 });

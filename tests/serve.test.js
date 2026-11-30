@@ -39,7 +39,10 @@ before(async () => {
   write("secret.txt", "ESCAPED");
   fs.symlinkSync(path.join(tmp, "secret.txt"), path.join(tmp, "catalog", "link.txt"));
 
-  server = createServer({ webDir: path.join(tmp, "web"), catalogDirs: [path.join(tmp, "catalog"), path.join(tmp, "staging")] });
+  server = createServer({
+    webDir: path.join(tmp, "web"),
+    catalogDirs: [path.join(tmp, "catalog"), path.join(tmp, "staging")],
+  });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = server.address().port;
 });

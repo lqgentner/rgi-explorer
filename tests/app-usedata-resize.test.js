@@ -21,10 +21,15 @@ test("an open Use this data raises the sheet all the way when the layout becomes
   input.focus();
   input.value = "aletsch";
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === "Grosser Aletsch Gletscher"));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find(
+      (li) => li.querySelector(".title").textContent === "Grosser Aletsch Gletscher",
+    ),
+  );
   click(row);
-  const useData = await waitFor(() => [...document.querySelectorAll("#card button")].find((b) => b.textContent === "Use this data"));
+  const useData = await waitFor(() =>
+    [...document.querySelectorAll("#card button")].find((b) => b.textContent === "Use this data"),
+  );
   click(useData);
   assert.ok($("dialog.usedata").hasAttribute("open") || $("dialog.usedata").open);
 

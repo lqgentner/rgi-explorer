@@ -130,7 +130,8 @@ function textOf(html) {
   let text;
   if (typeof globalThis.DOMParser === "function") {
     const { body } = new globalThis.DOMParser().parseFromString(String(html), "text/html");
-    for (const node of body.querySelectorAll("[style]")) if (/** @type {HTMLElement} */ (node).style.display === "none") node.remove();
+    for (const node of body.querySelectorAll("[style]"))
+      if (/** @type {HTMLElement} */ (node).style.display === "none") node.remove();
     text = body.textContent;
   } else {
     text = String(html)
@@ -145,8 +146,12 @@ function textOf(html) {
   return text.replace(/\s+/g, " ").trim();
 }
 
-const normalName = (name) => String(name).replace(/^File:/, "").replaceAll("_", " ");
-const pageUrl = (name) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(normalName(name).replaceAll(" ", "_"))}`;
+const normalName = (name) =>
+  String(name)
+    .replace(/^File:/, "")
+    .replaceAll("_", " ");
+const pageUrl = (name) =>
+  `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(normalName(name).replaceAll(" ", "_"))}`;
 
 /**
  * Photos with author and license for `files` (`{ file, item, property? }`), in input order.
@@ -263,7 +268,9 @@ function cropFrame(bbox, width, height, top) {
   const scale = Math.max(((x1 - x0) * (1 + 2 * PAD)) / width, ((y1 - y0) * (1 + 2 * PAD)) / rows, MIN_SCALE);
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
   const ymax = cy + (top + rows / 2) * scale;
-  const extent = [cx - (width / 2) * scale, ymax - height * scale, cx + (width / 2) * scale, ymax].map((v) => Math.round(v));
+  const extent = [cx - (width / 2) * scale, ymax - height * scale, cx + (width / 2) * scale, ymax].map((v) =>
+    Math.round(v),
+  );
   return { extent, centre: [cx, cy].map((v) => Math.round(v)) };
 }
 
@@ -300,7 +307,9 @@ export function cropSourceUrl(bbox, width, height, top = 0) {
  */
 export function imagerySource(data) {
   const results = Array.isArray(data?.results) ? data.results : [];
-  const found = results.map((result) => result?.attributes ?? {}).find(({ NICE_DESC: name }) => name && name !== "Null");
+  const found = results
+    .map((result) => result?.attributes ?? {})
+    .find(({ NICE_DESC: name }) => name && name !== "Null");
   if (!found) return null;
   const [, year, month, day] = /^(\d{4})(\d{2})(\d{2})$/.exec(found.SRC_DATE ?? "") ?? [];
   const date = MONTHS[Number(month) - 1] ? `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}` : null;
@@ -312,9 +321,17 @@ const withTimeout = (outer, timeoutMs) =>
   outer ? AbortSignal.any([outer, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
 
 /** The imagery source of the crop esriCrop draws, or null on any error or timeout. */
-export async function findCropSource(bbox, width, height, top = 0, { fetch = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {}) {
+export async function findCropSource(
+  bbox,
+  width,
+  height,
+  top = 0,
+  { fetch = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {},
+) {
   try {
-    return imagerySource(await fetchJson(cropSourceUrl(bbox, width, height, top), { fetch, signal: withTimeout(null, timeoutMs) }));
+    return imagerySource(
+      await fetchJson(cropSourceUrl(bbox, width, height, top), { fetch, signal: withTimeout(null, timeoutMs) }),
+    );
   } catch {
     return null;
   }

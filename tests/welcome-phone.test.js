@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { loadPage, load } from "./helpers/browser.js";
+import { load, loadPage } from "./helpers/browser.js";
 
 const { document } = await loadPage({ phone: true });
 const { mountHelp } = await load("js/welcome.js");

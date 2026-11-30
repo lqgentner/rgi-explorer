@@ -69,9 +69,7 @@ test("every bare import in js/ is in the import map", () => {
  * relative paths. */
 test("MapLibre's worker is staged beside its module and imports no bare name", () => {
   const worker = path.join(path.dirname(staged(importMap()["maplibre-gl"])), "maplibre-gl-worker.mjs");
-  walk([worker], (specifier, from) =>
-    assert.fail(`${from} imports ${specifier}, which a worker cannot resolve`),
-  );
+  walk([worker], (specifier, from) => assert.fail(`${from} imports ${specifier}, which a worker cannot resolve`));
 });
 
 test("the page's stylesheet and preloads from node_modules are staged", () => {
@@ -83,15 +81,24 @@ test("the page's stylesheet and preloads from node_modules are staged", () => {
 
 test("every font the stylesheet names is staged, without the other weights and scripts", () => {
   const fonts = fontFiles();
-  assert.ok(fonts.some((file) => file.includes("noto-sans-mono")), "the monospace font is named");
-  assert.ok(fonts.some((file) => file.includes("/noto-sans/")), "the UI font is named");
+  assert.ok(
+    fonts.some((file) => file.includes("noto-sans-mono")),
+    "the monospace font is named",
+  );
+  assert.ok(
+    fonts.some((file) => file.includes("/noto-sans/")),
+    "the UI font is named",
+  );
   for (const font of fonts) assert.ok(fs.existsSync(staged(font)), `${font} is not staged`);
 
   const stagedFonts = fs
     .readdirSync(path.join(site, "node_modules/@fontsource"), { recursive: true })
     .filter((file) => !fs.statSync(path.join(site, "node_modules/@fontsource", file)).isDirectory());
   assert.ok(stagedFonts.length > 0);
-  assert.deepEqual(stagedFonts.filter((file) => !file.endsWith(".woff2")), []);
+  assert.deepEqual(
+    stagedFonts.filter((file) => !file.endsWith(".woff2")),
+    [],
+  );
 });
 
 test("the icon sprite js/ui.js references is staged", () => {
@@ -100,5 +107,8 @@ test("the icon sprite js/ui.js references is staged", () => {
 
 test("source maps, development builds and type declarations stay out", () => {
   const files = fs.readdirSync(site, { recursive: true });
-  assert.deepEqual(files.filter((file) => /\.map$|-dev\.mjs$|\.d\.m?ts$/.test(file)), []);
+  assert.deepEqual(
+    files.filter((file) => /\.map$|-dev\.mjs$|\.d\.m?ts$/.test(file)),
+    [],
+  );
 });

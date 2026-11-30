@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { FakeMap, loadPage, load } from "./helpers/browser.js";
+import { FakeMap, load, loadPage } from "./helpers/browser.js";
 
 const { document } = await loadPage();
 const { coverageTiles, credits, imageryContributors, metersPerPixel, mountStatus, scaleBar, terrainProducers } =
@@ -13,7 +13,10 @@ const { ESRI_ATTRIBUTION } = await load("js/config.js");
 const area = (bbox, zoomMin = 12, zoomMax = 23, score = 100) => ({ bbox, zoomMin, zoomMax, score });
 const CONTRIBUTORS = [
   { attribution: "Earthstar Geographics", coverageAreas: [area([-84.94, -179.66, 84.94, 179.66], 0, 13, 50)] },
-  { attribution: "©swisstopo, ©Planet", coverageAreas: [area([46.39, 7.36, 46.41, 7.4]), area([46.3, 7.8, 46.6, 8.2])] },
+  {
+    attribution: "©swisstopo, ©Planet",
+    coverageAreas: [area([46.39, 7.36, 46.41, 7.4]), area([46.3, 7.8, 46.6, 8.2])],
+  },
   { attribution: "Vantor", coverageAreas: [area([40, 0, 50, 20], 14, 23, 80)] },
   { attribution: "Land Tirol", coverageAreas: [area([46.75, 10.09, 47.6, 11.14])] },
   { attribution: "Chukotka", coverageAreas: [area([64, -179.9, 70, -170])] },
@@ -46,7 +49,8 @@ const catalog = {
 };
 
 /** Each group as "Label: text, text". */
-const texts = (groups) => groups.map(({ label, items }) => `${label ? `${label}: ` : ""}${items.map((c) => c.text).join(", ")}`);
+const texts = (groups) =>
+  groups.map(({ label, items }) => `${label ? `${label}: ` : ""}${items.map((c) => c.text).join(", ")}`);
 const BASEMAP = "Basemap: © OpenStreetMap contributors, OpenFreeMap, © OpenMapTiles";
 
 test("scale bar picks a round length", () => {
@@ -77,10 +81,17 @@ test("credits name what each source draws, Esri only on imagery and Mapterhorn o
 test("the imagery credits list Esri's contributors in view after Esri", () => {
   const imagery = [{ text: "©swisstopo, ©Planet" }];
   const [, , group] = credits({ base: "imagery", terrain: false, catalog, imagery });
-  assert.deepEqual(group.items.map((c) => c.text), ["Powered by Esri", "©swisstopo, ©Planet"]);
+  assert.deepEqual(
+    group.items.map((c) => c.text),
+    ["Powered by Esri", "©swisstopo, ©Planet"],
+  );
   /* Esri asks for "Powered by Esri" on interactive maps, with Esri linked to its site. */
   assert.equal(group.items[0].href, "https://www.esri.com");
-  assert.equal(credits({ base: "standard", terrain: false, catalog, imagery }).length, 3, "glaciers, basemap and MapLibre");
+  assert.equal(
+    credits({ base: "standard", terrain: false, catalog, imagery }).length,
+    3,
+    "glaciers, basemap and MapLibre",
+  );
 });
 
 test("the contributors in view are those whose areas meet the view at its zoom, best score first", () => {
@@ -91,7 +102,11 @@ test("the contributors in view are those whose areas meet the view at its zoom, 
   assert.deepEqual(names({ west: -180, south: -85, east: 180, north: 85 }, 3), ["Earthstar Geographics"]);
   /* A view across the antimeridian runs past 180°; its far side wraps around. */
   assert.deepEqual(names({ west: 179, south: 65, east: 181, north: 66 }, 16), ["Chukotka"]);
-  assert.equal(names({ west: 0, south: -60, east: 1, north: -59 }, 16), null, "no contributor: the fixed sources stand");
+  assert.equal(
+    names({ west: 0, south: -60, east: 1, north: -59 }, 16),
+    null,
+    "no contributor: the fixed sources stand",
+  );
   const many = Array.from({ length: 16 }, (_, i) => ({ attribution: `C${i}`, coverageAreas: [area([46, 7, 47, 9])] }));
   assert.equal(imageryContributors(many, aletsch, 15), null, "past 15 contributors, the fixed sources stand");
   assert.equal(imageryContributors(undefined, aletsch, 15), null);
@@ -151,8 +166,15 @@ test("a failed read of Esri's contributors keeps the fixed sources and is tried 
 test("the terrain credits list the producers in view after Mapterhorn", () => {
   const producers = [{ text: "© swisstopo", href: "https://swisstopo.example/" }];
   const [, , terrain] = credits({ base: "standard", terrain: true, catalog, producers });
-  assert.deepEqual(terrain.items.map((c) => c.text), ["© Mapterhorn", "© swisstopo"]);
-  assert.equal(credits({ base: "standard", terrain: false, catalog, producers }).length, 3, "glaciers, basemap and MapLibre");
+  assert.deepEqual(
+    terrain.items.map((c) => c.text),
+    ["© Mapterhorn", "© swisstopo"],
+  );
+  assert.equal(
+    credits({ base: "standard", terrain: false, catalog, producers }).length,
+    3,
+    "glaciers, basemap and MapLibre",
+  );
 });
 
 test("the coverage tiles are the index's tiles over the view, at most 16, at zooms 4 to 12", () => {
@@ -197,7 +219,9 @@ test("with terrain on, each move credits the elevation sources in view, and only
   const rgiMap = { map, onMove: (cb) => onMove.push(cb) };
   const state = { base: "standard", terrain: false };
   const terrainText = () =>
-    [...root.querySelectorAll(".credit-group")].find((g) => g.textContent.startsWith("Terrain"))?.textContent.replaceAll("\u00a0", " ");
+    [...root.querySelectorAll(".credit-group")]
+      .find((g) => g.textContent.startsWith("Terrain"))
+      ?.textContent.replaceAll("\u00a0", " ");
   asked.length = 0;
   const status = mountStatus(root, rgiMap, catalog, () => state);
   await settle();
@@ -209,7 +233,10 @@ test("with terrain on, each move credits the elevation sources in view, and only
   assert.equal(terrainText(), "Terrain© Mapterhorn");
   await settle();
   assert.equal(terrainText(), "Terrain© Mapterhorn, © swisstopo, © Copernicus");
-  assert.ok(asked.length > 0 && asked.every(({ url, z }) => url === "https://download.mapterhorn.com/coverage-index.pmtiles" && z === 11));
+  assert.ok(
+    asked.length > 0 &&
+      asked.every(({ url, z }) => url === "https://download.mapterhorn.com/coverage-index.pmtiles" && z === 11),
+  );
   assert.equal(root.querySelector('a[href="https://swisstopo.example/"]').textContent, "©\u00a0swisstopo");
 
   /* A slow answer for the first view arrives after the one for the second. */
@@ -246,7 +273,11 @@ test("with terrain on, each move credits the elevation sources in view, and only
 test("the RGI credit links to the DOI, and reads no year from a citation without one", () => {
   const [glaciers] = credits({ base: "standard", terrain: false, catalog });
   assert.deepEqual(glaciers.items[0], { text: "RGI Consortium 2023", href: "https://doi.org/10.5067/f6jmovy5navz" });
-  const [plain] = credits({ base: "standard", terrain: false, catalog: { ...catalog, citation: "RGI", doi: "javascript:x" } });
+  const [plain] = credits({
+    base: "standard",
+    terrain: false,
+    catalog: { ...catalog, citation: "RGI", doi: "javascript:x" },
+  });
   assert.deepEqual(plain.items[0], { text: "RGI Consortium", href: null });
 });
 
@@ -261,7 +292,10 @@ test("the status line draws the scale and links, and refresh updates the credits
   assert.equal(root.querySelector(".scale-label").textContent, "2 km");
   assert.equal(root.querySelector(".scale-bar").style.width, "76px");
   assert.ok(!root.textContent.includes("Esri"));
-  assert.deepEqual([...root.querySelectorAll(".credit-label")].map((l) => l.textContent), ["Glaciers", "Basemap"]);
+  assert.deepEqual(
+    [...root.querySelectorAll(".credit-label")].map((l) => l.textContent),
+    ["Glaciers", "Basemap"],
+  );
   const last = root.querySelector(".credit-group:last-child");
   assert.equal(last.querySelector(".credit-label"), null, "the map library's credit has no label");
   assert.equal(last.textContent, "MapLibre");
@@ -293,7 +327,10 @@ test("scale bar edge cases", () => {
 
 test("the status line hides the scale bar when there is no scale", () => {
   const root = document.createElement("div");
-  mountStatus(root, { map: new FakeMap({ zoom: NaN }), onMove() {} }, catalog, () => ({ base: "standard", terrain: false }));
+  mountStatus(root, { map: new FakeMap({ zoom: NaN }), onMove() {} }, catalog, () => ({
+    base: "standard",
+    terrain: false,
+  }));
   assert.equal(root.querySelector(".scale").hidden, true);
 });
 
@@ -314,7 +351,10 @@ test("on desktop the scale and the credits sit in two columns, top-aligned, and 
   const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
   const phoneAt = css.indexOf("@media (max-width: 640px)");
   const desktop = css.slice(0, phoneAt);
-  const columns = /\n@media \(min-width: 641px\) \{\n  #status \{\s*display:\s*flex;\s*align-items:\s*flex-start;\s*\}[^@]*?\n\}\n/.exec(desktop);
+  const columns =
+    /\n@media \(min-width: 641px\) \{\n  #status \{\s*display:\s*flex;\s*align-items:\s*flex-start;\s*\}[^@]*?\n\}\n/.exec(
+      desktop,
+    );
   assert.ok(columns, "a desktop-only rule lays out #status as a row, top-aligned");
   assert.match(columns[0], /\.scale\s*\{\s*flex:\s*none;\s*\}/, "the scale keeps its width");
   assert.match(columns[0], /\.credits-box\s*\{\s*min-width:\s*0;\s*\}/, "the credits column narrows and wraps");
@@ -334,10 +374,16 @@ test("a line breaks between credits: each is a box with its comma, and a label s
   assert.equal(list.childNodes.length, list.children.length, "no text nodes between the groups");
   for (const group of list.children) {
     const boxes = [...group.children];
-    assert.ok(boxes.every((b) => b.className === "credit-box" && b.querySelectorAll(".credit").length === 1), group.textContent);
+    assert.ok(
+      boxes.every((b) => b.className === "credit-box" && b.querySelectorAll(".credit").length === 1),
+      group.textContent,
+    );
     /* Between the boxes only spaces, where a line may break. */
-    assert.ok([...group.childNodes].every((n) => n.nodeType !== 3 || n.textContent === " "), group.textContent);
-    boxes.slice(0, -1).forEach((b) => assert.ok(b.textContent.endsWith(","), b.textContent));
+    assert.ok(
+      [...group.childNodes].every((n) => n.nodeType !== 3 || n.textContent === " "),
+      group.textContent,
+    );
+    for (const b of boxes.slice(0, -1)) assert.ok(b.textContent.endsWith(","), b.textContent);
   }
   assert.equal(list.querySelector(".credit-box").textContent, "GlaciersRGI Consortium 2023");
   assert.equal(list.children[1].firstElementChild.textContent, "Basemap\u00a9\u00a0OpenStreetMap contributors,");
@@ -363,7 +409,9 @@ test("a Privacy link ends the credits and opens the privacy note", () => {
   const root = document.createElement("div");
   const rgiMap = { map: new FakeMap({ center: [8, 46.48], zoom: 11 }), onMove: () => {} };
   let opened = 0;
-  const status = mountStatus(root, rgiMap, catalog, () => ({ base: "standard", terrain: false }), { onPrivacy: () => opened++ });
+  const status = mountStatus(root, rgiMap, catalog, () => ({ base: "standard", terrain: false }), {
+    onPrivacy: () => opened++,
+  });
   const last = () => root.querySelector(".credit-group:last-child");
   assert.equal(last().textContent, "Privacy");
   last().querySelector("button").click();

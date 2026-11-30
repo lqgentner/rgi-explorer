@@ -55,7 +55,17 @@ const NOTICE_MS = 2000;
 const NOTICE_GAP = 8;
 const REGION_COLUMNS = ["level", "o1region", "o2region", "full_name", "bbox"];
 const FACT_COLUMNS = ["bbox", "glims_id", "cenlon", "cenlat"];
-const COMPLEX_COLUMNS = ["rgi_id", "o1region", "o2region", "cenlon", "cenlat", "utm_zone", "area_km2", "glacier_ids", "bbox"];
+const COMPLEX_COLUMNS = [
+  "rgi_id",
+  "o1region",
+  "o2region",
+  "cenlon",
+  "cenlat",
+  "utm_zone",
+  "area_km2",
+  "glacier_ids",
+  "bbox",
+];
 const CATALOG_ERROR = "The catalog could not be loaded.";
 const MAP_ERROR = "The map could not be loaded.";
 
@@ -67,9 +77,7 @@ function registerServiceWorker() {
   if (!("serviceWorker" in navigator) || ["localhost", "127.0.0.1"].includes(location.hostname)) {
     return;
   }
-  navigator.serviceWorker
-    .register("sw.js")
-    .catch((error) => console.warn("service worker:", error.message));
+  navigator.serviceWorker.register("sw.js").catch((error) => console.warn("service worker:", error.message));
 }
 
 registerServiceWorker();
@@ -104,8 +112,7 @@ function save() {
   history.replaceState(null, "", writeState(state, new URL(location.href)));
 }
 
-const isBbox = (bbox) =>
-  Boolean(bbox) && ["xmin", "ymin", "xmax", "ymax"].every((key) => Number.isFinite(bbox[key]));
+const isBbox = (bbox) => Boolean(bbox) && ["xmin", "ymin", "xmax", "ymax"].every((key) => Number.isFinite(bbox[key]));
 
 /** Row objects from a table of columns. */
 function rowsOf(columns) {
@@ -160,10 +167,13 @@ function glacierFile(collection, regionNames, complexIds) {
       );
       const index = buildGlacierIndex(columns, regionNames);
       complexIds().then(
-        (ids) => ids.forEach((id) => index.complexes.add(id)),
+        (ids) => {
+          for (const id of ids) index.complexes.add(id);
+        },
         (error) => console.warn("complex IDs:", error.message),
       );
-      return (indexed = index);
+      indexed = index;
+      return index;
     }),
     /**
      * The row of an RGI ID from its row group alone: the file is sorted by ID,
@@ -233,7 +243,7 @@ async function membersOf(props, glaciers) {
     [...groups].map(async (group) => {
       try {
         const { area_km2: values } = await readColumns(handle, ["area_km2"], group);
-        values.forEach((area, i) => areas.set(handle.groups[group].start + i, area));
+        for (const [i, area] of values.entries()) areas.set(handle.groups[group].start + i, area);
       } catch (error) {
         console.warn("complex member areas:", error.message);
       }
@@ -346,9 +356,12 @@ function mountControls() {
     zoomOut: () => late.rgiMap?.zoomOut(),
   });
   const locate = mountLocate(el("controls"), { onLocate: () => late.onLocate?.() });
-  const help = mountHelp({ desktop: el("controls"), phone: el("status") }, {
-    onHelp: () => late.onHelp?.(),
-  });
+  const help = mountHelp(
+    { desktop: el("controls"), phone: el("status") },
+    {
+      onHelp: () => late.onHelp?.(),
+    },
+  );
   return { layers, compass, terrain, locate, help };
 }
 
@@ -477,7 +490,8 @@ function wire(catalog, rgiMap, regionsRead, controls) {
    */
   const TOUR = (...names) => names.map((name) => `[data-tour="${name}"]`).join(" ");
   const tourAt = (...names) => document.querySelector(TOUR(...names));
-  const visible = (...names) => [...document.querySelectorAll(TOUR(...names))].find((node) => !node.closest("[hidden]")) ?? null;
+  const visible = (...names) =>
+    [...document.querySelectorAll(TOUR(...names))].find((node) => !node.closest("[hidden]")) ?? null;
   const ANCHORS = {
     search: () => tourAt("search"),
     /* The bar alone: on the phone the search grows to the full screen, which a ring would frame whole. */
@@ -553,7 +567,12 @@ function wire(catalog, rgiMap, regionsRead, controls) {
 
   const padding = () => {
     if (PHONE.matches) return { top: PHONE_TOP, right: GAP, bottom: (popupPadding()?.bottom ?? 0) + GAP, left: GAP };
-    return { top: GAP, right: GAP, bottom: GAP, left: (shown || shownComplex ? CARD_WIDTH + sidebarScrollbar() : 0) + GAP };
+    return {
+      top: GAP,
+      right: GAP,
+      bottom: GAP,
+      left: (shown || shownComplex ? CARD_WIDTH + sidebarScrollbar() : 0) + GAP,
+    };
   };
   const fitTo = (bbox) => rgiMap.fitBbox(bbox, padding());
   /* MapLibre draws the dot and moves the camera; the page says only why there is no position. */
@@ -608,7 +627,8 @@ function wire(catalog, rgiMap, regionsRead, controls) {
    * phone's sheet, and (from card.js) a switch to Hypsometry.
    */
   const used = () => tour.interacted();
-  for (const scroller of [el("card"), el("sheet-body")]) scroller.addEventListener("scroll", used, { capture: true, passive: true });
+  for (const scroller of [el("card"), el("sheet-body")])
+    scroller.addEventListener("scroll", used, { capture: true, passive: true });
   for (const panelRoot of [el("card"), el("sheet")]) {
     panelRoot.addEventListener("click", (event) => {
       if (/** @type {Element} */ (event.target).closest?.("button.info, table.members tr")) used();
@@ -703,7 +723,12 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     },
     onUseData(glacier) {
       if (PHONE.matches) setSheetLevel("full");
-      useData.open({ kind: "glacier", rgiId: glacier.rgiId, o1region: glacier.props?.o1region, name: glacier.props?.display_name });
+      useData.open({
+        kind: "glacier",
+        rgiId: glacier.rgiId,
+        o1region: glacier.props?.o1region,
+        name: glacier.props?.display_name,
+      });
     },
     onInteract: used,
     onAction(action) {

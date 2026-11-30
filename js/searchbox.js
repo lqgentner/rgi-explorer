@@ -4,9 +4,9 @@
  * Escape closes it.
  */
 
-import { h, icon, inertAround, PHONE } from "./ui.js";
 import { searchPlaces } from "./photon.js";
 import { MIN_QUERY, rankHits, searchGlaciers, searchRegions } from "./search.js";
+import { h, icon, inertAround, PHONE } from "./ui.js";
 
 const DEBOUNCE_MS = 250;
 const ICONS = { glacier: "mountain-snow", complex: "group", region: "square-dashed", place: "map-pin" };
@@ -140,7 +140,7 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
 
   function setActive(next) {
     active = next;
-    [...list.children].forEach((row, i) => row.setAttribute("aria-selected", String(i === active)));
+    for (const [i, row] of [...list.children].entries()) row.setAttribute("aria-selected", String(i === active));
     if (active >= 0) input.setAttribute("aria-activedescendant", `${listId}-${active}`);
     else input.removeAttribute("aria-activedescendant");
   }
@@ -172,10 +172,7 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
   }
 
   function searchLocal() {
-    local = [
-      ...(glacierIndex ? searchGlaciers(glacierIndex, query) : []),
-      ...searchRegions(regions, query),
-    ];
+    local = [...(glacierIndex ? searchGlaciers(glacierIndex, query) : []), ...searchRegions(regions, query)];
   }
 
   function ensureIndex() {

@@ -20,7 +20,10 @@ const COMPLEX_BBOX = { xmin: 7.931361, ymin: 46.397437, xmax: 8.31, ymax: 46.61 
 /* A fit leaves half the bbox's size free on every side. */
 const around = ({ xmin, ymin, xmax, ymax }) => {
   const [dx, dy] = [(xmax - xmin) * 0.5, (ymax - ymin) * 0.5];
-  return [[xmin - dx, ymin - dy], [xmax + dx, ymax + dy]];
+  return [
+    [xmin - dx, ymin - dy],
+    [xmax + dx, ymax + dy],
+  ];
 };
 
 const log = [];
@@ -57,7 +60,12 @@ async function decided(pick) {
 }
 
 const clickAletsch = () => {
-  map.rendered = [{ layer: { id: "glaciers-fill" }, properties: { rgi_id: ALETSCH, display_name: "Grosser Aletsch Gletscher", o1region: "11" } }];
+  map.rendered = [
+    {
+      layer: { id: "glaciers-fill" },
+      properties: { rgi_id: ALETSCH, display_name: "Grosser Aletsch Gletscher", o1region: "11" },
+    },
+  ];
   map.fire("click", { point: { x: 700, y: 400 } });
 };
 const clickEmpty = () => {
@@ -69,8 +77,9 @@ async function searchAndPick(text, title) {
   input.focus();
   input.value = text;
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  const row = await waitFor(() => [...document.querySelectorAll("#search li")]
-    .find((li) => li.querySelector(".title").textContent === title));
+  const row = await waitFor(() =>
+    [...document.querySelectorAll("#search li")].find((li) => li.querySelector(".title").textContent === title),
+  );
   click(row);
 }
 
@@ -133,7 +142,8 @@ const complexLink = () =>
   [...glacierCard().querySelectorAll(".row")]
     .find((r) => r.querySelector(".row-label").firstChild.textContent === "Glacier complex")
     ?.querySelector("button.link");
-const membersShown = () => complexCard() && !complexCard().hidden && complexCard().querySelector("table.members button");
+const membersShown = () =>
+  complexCard() && !complexCard().hidden && complexCard().querySelector("table.members button");
 
 test("the complex of a glacier in view opens without a move, and so does a member glacier", async () => {
   /* The complex spans 379 x 213 px right of the card, Aletsch in its west. */
@@ -146,7 +156,8 @@ test("the complex of a glacier in view opens without a move, and so does a membe
   assert.equal(fits(), before, "the complex is in view");
 
   const member = await waitFor(() =>
-    [...complexCard().querySelectorAll("table.members button")].find((b) => b.textContent === ALETSCH));
+    [...complexCard().querySelectorAll("table.members button")].find((b) => b.textContent === ALETSCH),
+  );
   await decided(() => click(member));
   assert.equal(glacierCard().querySelector(".card-title").textContent, "Grosser Aletsch Gletscher");
   assert.equal(fits(), before, "the member is in view");

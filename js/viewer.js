@@ -7,7 +7,7 @@
  * and, on the desktop, a click outside the image close it.
  */
 
-import { closeButton as roundClose, closeDialog, h, icon, isDialogOpen, modal, openDialog, PHONE } from "./ui.js";
+import { closeDialog, h, icon, isDialogOpen, modal, openDialog, PHONE, closeButton as roundClose } from "./ui.js";
 
 /**
  * @typedef {object} ViewerItem
@@ -129,7 +129,7 @@ function go(i, { scroll = true, smooth = false } = {}) {
   if (!state) return;
   const index = Math.max(0, Math.min(state.items.length - 1, i));
   state.index = index;
-  state.slides.forEach(({ figure }, j) => figure.classList.toggle("current", j === index));
+  for (const [j, { figure }] of state.slides.entries()) figure.classList.toggle("current", j === index);
   /* Disabled, not hidden, at the ends: the controls keep their places. */
   const focused = document.activeElement;
   prev.disabled = index === 0;
@@ -156,8 +156,16 @@ function build() {
   closeButton = roundClose({ className: "viewer-close", tour: "viewer-close" });
   /* Not a Tab stop: Chromium would otherwise focus the scroller and ring the whole screen. */
   track = h("div", { class: "viewer-track", tabindex: "-1" });
-  prev = h("button", { type: "button", class: "icon-button viewer-prev", "aria-label": "Previous image" }, icon("chevron-left"));
-  next = h("button", { type: "button", class: "icon-button viewer-next", "aria-label": "Next image" }, icon("chevron-right"));
+  prev = h(
+    "button",
+    { type: "button", class: "icon-button viewer-prev", "aria-label": "Previous image" },
+    icon("chevron-left"),
+  );
+  next = h(
+    "button",
+    { type: "button", class: "icon-button viewer-next", "aria-label": "Next image" },
+    icon("chevron-right"),
+  );
   credit = h("div", { class: "viewer-credit" });
   count = h("span", { class: "viewer-count", "aria-hidden": "true" });
   status = h("span", { class: "viewer-status visually-hidden", "aria-live": "polite" });

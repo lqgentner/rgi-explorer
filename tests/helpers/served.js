@@ -35,7 +35,8 @@ export function parquetFiles() {
  */
 export function fixtureCatalog(loadCatalog) {
   return loadCatalog(`${DATA}catalog.json`, async (url) =>
-    JSON.parse(fs.readFileSync(path.join(FIXTURES, "catalog", url.slice(DATA.length)), "utf8")));
+    JSON.parse(fs.readFileSync(path.join(FIXTURES, "catalog", url.slice(DATA.length)), "utf8")),
+  );
 }
 
 /**

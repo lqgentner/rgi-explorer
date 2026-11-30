@@ -101,7 +101,11 @@ export function nonEmpty(value) {
 
 /* `signDisplay: "negative"` drops the minus of a value that rounds to zero, such as a minimum elevation of -0.4 m. */
 const number = (digits) =>
-  new Intl.NumberFormat("en", { minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: "negative" });
+  new Intl.NumberFormat("en", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: "negative",
+  });
 const INTEGER = number(0);
 const TENTH = number(1);
 const HUNDREDTH = number(2);
@@ -174,7 +178,7 @@ function regionName(regions, level, props) {
   return name ? `${code} · ${name}` : String(code);
 }
 
-function valueOf(entry, props, columns, regions) {
+function cellValue(entry, props, columns, regions) {
   switch (entry.column) {
     case "o1region":
       return regionName(regions, 1, props);
@@ -204,7 +208,7 @@ export function overviewRows(props, columns, regions) {
   const groups = GROUP_ORDER.map((group) => ({ group, rows: [] }));
   for (const entry of DISPLAY) {
     if (entry.column === "conn_lvl" && props.o1region !== "05") continue;
-    let value = valueOf(entry, props, columns, regions);
+    let value = cellValue(entry, props, columns, regions);
     if (value === null) {
       if (entry.group !== "key") continue;
       value = "—";
@@ -235,8 +239,10 @@ export function complexRows(props, columns, regions) {
     const ids = props.glacier_ids;
     let value =
       entry.column === "glacier_ids"
-        ? Array.isArray(ids) ? formatInt(ids.length) : null
-        : valueOf(entry, props, columns, regions);
+        ? Array.isArray(ids)
+          ? formatInt(ids.length)
+          : null
+        : cellValue(entry, props, columns, regions);
     if (value === null) {
       if (entry.group !== "key") continue;
       value = "—";
