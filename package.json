@@ -24,16 +24,16 @@
     "@leeoniya/ufuzzy": "1.0.19",
     "fflate": "0.8.3",
     "fzstd": "0.1.1",
-    "hyparquet": "1.32.0",
-    "lucide-static": "1.70.0",
-    "maplibre-gl": "6.16.0",
+    "hyparquet": "1.33.1",
+    "lucide-static": "1.79.0",
+    "maplibre-gl": "6.19.0",
     "pmtiles": "4.5.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@types/node": "26.6.6",
-    "es-module-lexer": "3.0.4",
-    "jsdom": "31.0.0",
+    "es-module-lexer": "3.0.5",
+    "jsdom": "31.0.1",
     "typescript": "7.0.2"
   }
 }
