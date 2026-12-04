@@ -9,7 +9,7 @@ import { loadCatalog } from "./catalog.js";
 import { mountCompass } from "./compass.js";
 import { mountComplexCard } from "./complexcard.js";
 import { GLACIERS_FOOTER_FETCH, resolveCatalogUrl, SAMPLE_GLACIER, TIMEOUT_MS } from "./config.js";
-import { mountLayers, mountLocate, mountTerrain, mountZoom } from "./layers.js";
+import { mountLayers, mountLocate, mountTerrain, mountZoom, showLocateState } from "./layers.js";
 import { createMap, fetchLiberty, IMAGERY_BACKGROUND } from "./map.js";
 import { findRow, openParquet, readColumns, readRow, rowGroupOf, SEARCH_COLUMNS } from "./parquet.js";
 import { findPhotos } from "./photo.js";
@@ -580,6 +580,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
   late.onLocate = () => {
     if (!rgiMap.locate(padding())) announce("Your browser can't share your location.", locate);
   };
+  rgiMap.onLocateState((state) => showLocateState(locate, state));
   rgiMap.onLocateError((code) =>
     announce(code === 1 ? "Location access is off for this site." : "Your location couldn't be found.", locate),
   );

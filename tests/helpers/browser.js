@@ -38,6 +38,8 @@ export class FakeMap {
     }
     created.push(this);
     this.options = options;
+    /* MapLibre's markers, in the order made. The page makes only the heading cone. */
+    this.markers = [];
     this.rendered = [];
     this.sources = new Map(Object.entries(options.style?.sources ?? {}).map(([id, spec]) => [id, this.#source(spec)]));
     /* As MapLibre: the style loads first, then `load` once the first view's tiles have. */
@@ -428,8 +430,9 @@ export class FakeMap {
 
 /**
  * MapLibre's geolocate control. It records its options and each trigger;
- * `fail(code)` answers a trigger as the Geolocation API does when it can't
- * give a position. A position itself MapLibre handles, so the fake has none.
+ * `find(lng, lat)` answers a trigger with a position, after the camera move
+ * MapLibre makes; `fail(code)` answers as the Geolocation API does when it
+ * can't give one.
  */
 export class FakeGeolocateControl {
   constructor(options = {}) {
@@ -453,8 +456,47 @@ export class FakeGeolocateControl {
     return this;
   }
 
+  /* As MapLibre: the camera fits the position first, marking the move as its own, then the event. */
+  find(lng, lat) {
+    this.map.fire("movestart", { geolocateSource: true });
+    const coords = { longitude: lng, latitude: lat, accuracy: 10 };
+    for (const fn of this.handlers.geolocate ?? []) fn({ type: "geolocate", coords });
+  }
+
   fail(code) {
     for (const fn of this.handlers.error ?? []) fn({ type: "error", code, message: "" });
+  }
+}
+
+/** A MapLibre marker, made after its map: its options, place, rotation and whether it is on a map. */
+export class FakeMarker {
+  constructor(options = {}) {
+    this.options = options;
+    this.element = options.element;
+    this.lngLat = null;
+    this.rotation = 0;
+    this.map = null;
+    created.at(-1)?.markers.push(this);
+  }
+
+  setLngLat(lngLat) {
+    this.lngLat = lngLat;
+    return this;
+  }
+
+  setRotation(degrees) {
+    this.rotation = degrees;
+    return this;
+  }
+
+  addTo(map) {
+    this.map = map;
+    return this;
+  }
+
+  remove() {
+    this.map = null;
+    return this;
   }
 }
 
@@ -512,6 +554,7 @@ export async function loadPage({ url = PAGE_URL, fetch, phone = false } = {}) {
     ScaleControl: class {},
     AttributionControl: class {},
     GeolocateControl: FakeGeolocateControl,
+    Marker: FakeMarker,
     LngLat: class {
       constructor(lng, lat) {
         Object.assign(this, { lng, lat });

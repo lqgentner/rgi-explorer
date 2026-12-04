@@ -17,7 +17,7 @@ export const REGION2_MINZOOM = 3;
 /** The region outlines' dashes, in line widths: dash, gap. */
 export const REGION_DASH = { 1: [4, 2], 2: [5, 3] };
 
-/* Steps of one OKLCH ramp at the hue of the blues in style.css. 700 is --accent. */
+/* Steps of one OKLCH ramp at the hue of the blues in style.css. 700 is --accent; styles.test.js holds them equal. */
 export const ICE = {
   50: "#f0f8fe",
   500: "#03a9f4",
@@ -28,7 +28,7 @@ export const ICE = {
 export const PALETTE = {
   glacier: ICE[50],
   glacierOutline: ICE[500],
-  /* --muted, --image-placeholder, --surface-2 and --line in style.css. */
+  /* --muted, --image-placeholder, --surface-2 and --line in style.css, which styles.test.js holds them equal to. */
   region1: "#4f6570",
   region2: "#93a5ae",
   region1OnImagery: "#edf3f6",

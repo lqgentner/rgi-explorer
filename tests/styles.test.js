@@ -1,6 +1,7 @@
 /* The page's own RGI style: its source, its layers and the toggles over them. */
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 
@@ -160,4 +161,18 @@ test("a glacier's name takes one line at each zoom, as the catalog's styles do",
     assert.deepEqual(shown, zoom < 7 ? [] : [Math.min(Math.floor(zoom), 14)], `zoom ${zoom}`);
   }
   assert.equal(shows(12, 12, 1), false, "never at a point");
+});
+
+test("the map's copies of the page's colours match style.css", () => {
+  const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  const root = /:root \{([\s\S]*?)\n\}/.exec(css)[1];
+  const cssVar = (name) => new RegExp(`${name}: (#[0-9a-f]{6});`).exec(root)?.[1];
+  const copies = {
+    "--accent": ICE[700],
+    "--muted": PALETTE.region1,
+    "--image-placeholder": PALETTE.region2,
+    "--surface-2": PALETTE.region1OnImagery,
+    "--line": PALETTE.region2OnImagery,
+  };
+  for (const [name, hex] of Object.entries(copies)) assert.equal(hex, cssVar(name), name);
 });

@@ -13,6 +13,7 @@ import {
   TERRAIN_TILEJSON,
   TIMEOUT_MS,
 } from "./config.js";
+import { askCompass, watchHeading } from "./heading.js";
 import { IMAGERY_PROTOCOL, IMAGERY_TILES, imageryTile } from "./imagery.js";
 import { BASE_PAINT, rgiStyle, TOGGLES } from "./styles.js";
 import { PREVIEW_SPAN } from "./viewpreview.js";
@@ -22,6 +23,8 @@ import { PREVIEW_SPAN } from "./viewpreview.js";
 const SELECTION_RED = "#cc3311";
 /* How long the browser may take to find the reader: a GPS that starts cold needs more than MapLibre's 6 s. */
 const LOCATE_TIMEOUT_MS = 10000;
+/* How long the locate button waits before it gives up: the timeout, and time to answer the browser's prompt. */
+const LOCATE_WAIT_MS = 30000;
 const DIM_GREY = "#5f6368";
 /* Imagery has no fill to lift a selection out of the dimming, so it does not dim. */
 const DIM_OPACITY = { standard: 0.15, imagery: 0 };
@@ -849,6 +852,90 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   map.addControl(geolocate);
 
   /*
+   * After a refusal, code 1, MapLibre's control turns off for good: it still
+   * moves the camera to later fixes but no longer draws or moves the dot. So
+   * from then on neither the cone nor the button's "on" claims a dot.
+   */
+  let dotFrozen = false;
+  geolocate.on("error", (/** @type {{ code: number }} */ { code }) => {
+    if (code === 1) dotFrozen = true;
+  });
+
+  /*
+   * The cone on the dot shows which way the phone points. It is a marker of
+   * its own, laid flat on the map, so MapLibre turns it with the map's bearing
+   * and tilts it with the pitch. It shows only with the dot and only while
+   * the compass gives a heading, which a device without one never does. A
+   * failed fix takes it away and stops the compass until the next press.
+   */
+  const coneElement = document.createElement("div");
+  coneElement.className = "location-heading";
+  coneElement.hidden = true;
+  const cone = new maplibregl.Marker({ element: coneElement, rotationAlignment: "map", pitchAlignment: "map" });
+  /** @type {(() => void) | null} */
+  let stopCompass = null;
+  /* Counts the stops, so a compass allowed only after its fix failed does not start. */
+  let compassRun = 0;
+  let askingCompass = false;
+  const stopCone = () => {
+    compassRun += 1;
+    cone.remove();
+    stopCompass?.();
+    stopCompass = null;
+    coneElement.hidden = true;
+  };
+  geolocate.on("geolocate", ({ coords }) => {
+    if (dotFrozen) stopCone();
+    else cone.setLngLat([coords.longitude, coords.latitude]).addTo(map);
+  });
+  geolocate.on("error", stopCone);
+  geolocate.on("outofmaxbounds", stopCone);
+  /* Safari asks for the compass only during a press; a refusal there is asked again at the next one. */
+  const startCompass = () => {
+    if (stopCompass || askingCompass) return;
+    askingCompass = true;
+    const run = compassRun;
+    askCompass().then((granted) => {
+      askingCompass = false;
+      if (!granted || stopCompass || run !== compassRun) return;
+      stopCompass = watchHeading((heading) => {
+        if (heading !== null) cone.setRotation(heading);
+        coneElement.hidden = heading === null;
+      });
+    });
+  };
+
+  /*
+   * Where the locate button stands: "waiting" from a press until the fix or
+   * an error, "on" from the fix until the camera moves the reader's place, and
+   * "off" otherwise. MapLibre marks its own camera move to the fix; a resize
+   * and the page's zoom buttons, which zoom about the middle, keep it there.
+   * Firefox says nothing when its location prompt is dismissed, so a wait
+   * ends on its own after LOCATE_WAIT_MS.
+   */
+  /** @type {Set<(state: "off" | "waiting" | "on") => void>} */
+  const locateListeners = new Set();
+  /** @type {"off" | "waiting" | "on"} */
+  let locateState = "off";
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let waitTimer;
+  const setLocateState = (/** @type {"off" | "waiting" | "on"} */ state) => {
+    clearTimeout(waitTimer);
+    if (state === "waiting") waitTimer = setTimeout(() => setLocateState("off"), LOCATE_WAIT_MS);
+    if (state === locateState) return;
+    locateState = state;
+    for (const listener of locateListeners) listener(state);
+  };
+  geolocate.on("geolocate", () => setLocateState(dotFrozen ? "off" : "on"));
+  geolocate.on("error", () => setLocateState("off"));
+  geolocate.on("outofmaxbounds", () => setLocateState("off"));
+  map.on("movestart", (/** @type {any} */ event) => {
+    if (locateState !== "on" || event?.geolocateSource || event?.keepsLocation) return;
+    if (typeof ResizeObserverEntry !== "undefined" && event?.[0] instanceof ResizeObserverEntry) return;
+    setLocateState("off");
+  });
+
+  /*
    * Whether `lonLat`, drawn at the screen `point`, is on the near side of the
    * globe. A place on the far side projects onto the near side's disc, so the
    * place must also come back from its screen point: unproject finds the
@@ -1129,14 +1216,15 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       map.jumpTo(options);
     },
 
+    /* About the middle, so a map that shows the reader still does. */
     zoomIn() {
       requests += 1;
-      map.zoomIn();
+      map.zoomIn({}, { keepsLocation: true });
     },
 
     zoomOut() {
       requests += 1;
-      map.zoomOut();
+      map.zoomOut({}, { keepsLocation: true });
     },
 
     /**
@@ -1144,13 +1232,22 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
      * panels, as the page's other fits do, or answer false when the browser
      * has no geolocation. The position comes later, so the press counts as a
      * camera request now. Until MapLibre has set the control up, a press
-     * does nothing.
+     * does nothing. The first press that asks also asks for the compass:
+     * Safari asks for the motion sensors only during a press.
      */
     locate(padding) {
       if (!navigator.geolocation) return false;
       geolocate.options.fitBoundsOptions = { ...LOCATE_FIT, padding };
-      if (geolocate.trigger()) requests += 1;
+      if (!geolocate.trigger()) return true;
+      requests += 1;
+      setLocateState("waiting");
+      startCompass();
       return true;
+    },
+
+    /** Hear where the locate button stands: "waiting" for a fix, "on" the reader's location, or "off". */
+    onLocateState(callback) {
+      locateListeners.add(callback);
     },
 
     /** Hear why the browser gave no position, as the Geolocation API's error code. */

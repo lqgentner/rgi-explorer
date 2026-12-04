@@ -500,8 +500,17 @@ export function mountZoom(root, rgiMap) {
   );
 }
 
+/* The locate button's tooltip in each state js/map.js reports, which screen readers hear as its description. */
+const LOCATE_TITLES = {
+  off: "Show my location",
+  waiting: "Finding your location…",
+  on: "Showing your location",
+};
+
 /**
  * Draw the button that shows the reader's location, in both layouts; `onLocate` hears its presses.
+ * Its icon is drawn after Lucide's locate, a circle with crosshairs, so that the map's dot can appear in it.
+ * Its circle is a unit wider than Lucide's (radius 8, not 7), to leave room round the dot.
  *
  * @returns {HTMLElement}
  */
@@ -509,9 +518,31 @@ export function mountLocate(root, { onLocate }) {
   const button = h(
     "button",
     { type: "button", class: "locate-btn", "aria-label": "Show my location", title: "Show my location" },
-    icon("locate-fixed"),
+    /* One SVG, so the dot and the circle share one centre; boxes would each round to the screen's pixels. */
+    svg(
+      "svg",
+      { class: "locate-icon", viewBox: "0 0 24 24", "aria-hidden": "true" },
+      svg("path", { class: "locate-lines", d: "M12 1v3M12 20v3M1 12h3M20 12h3" }),
+      svg("circle", { class: "locate-lines", cx: 12, cy: 12, r: 8 }),
+      svg("circle", { class: "locate-dot", cx: 12, cy: 12, r: 5 }),
+    ),
   );
   button.addEventListener("click", onLocate);
   root.append(button);
   return button;
+}
+
+/**
+ * Show where the locate button stands: no dot while the map shows elsewhere,
+ * a breathing dot while it finds the reader, and blue while it shows them.
+ * The tooltip says it too, so the state does not rest on the icon alone.
+ *
+ * @param {HTMLElement} button
+ * @param {"off" | "waiting" | "on"} state
+ */
+export function showLocateState(button, state) {
+  button.dataset.state = state;
+  button.title = LOCATE_TITLES[state];
+  if (state === "off") button.removeAttribute("aria-description");
+  else button.setAttribute("aria-description", LOCATE_TITLES[state]);
 }
