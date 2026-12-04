@@ -480,6 +480,24 @@ button:focus-visible {
 }
 
 /*
+ * As a base map picture follows the view, js/layers.js lays a copy of the
+ * old picture over the new one and fades it out: the two cross-fade, and
+ * the new one, whole underneath, shows through. A fade moves nothing, so it
+ * stays under prefers-reduced-motion.
+ */
+img.picture-ghost {
+  position: absolute;
+  pointer-events: none;
+  animation: picture-fade-out 400ms ease-in-out forwards;
+}
+
+@keyframes picture-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/*
  * A dark gradient keeps the bottom line's white text readable on either map.
  * It eases out over the whole picture, so it has no visible edge. It and the
  * layers above it sit at z-index 1: the zoomed picture is a layer of its own
@@ -684,6 +702,11 @@ button:focus-visible {
   font-size: 12px;
   line-height: 1.2;
   text-align: center;
+}
+
+/* A base map tile holds the fading copy of its picture (img.picture-ghost) over the picture. */
+.base-tile {
+  position: relative;
 }
 
 .layer-preview,
@@ -2648,8 +2671,14 @@ dialog.viewer::backdrop {
   box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
 }
 
-.viewer-backdrop {
+.viewer-backdrops {
   display: none;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .viewer-dock {
@@ -3131,13 +3160,7 @@ dialog.usedata {
     inset: 0;
     z-index: -1;
     background: var(--surface);
-    animation: search-page-in 150ms ease-out;
-  }
-
-  @keyframes search-page-in {
-    from {
-      opacity: 0;
-    }
+    animation: fade-in 150ms ease-out;
   }
 
   #search.fullscreen input {
@@ -3384,25 +3407,25 @@ dialog.usedata {
     box-shadow: none;
   }
 
-  /* The background stays put: two layers behind the track cross-fade to the shown image's colours. */
-  .viewer-backdrop {
+  /*
+   * The background stays put behind the track. js/viewer.js draws each
+   * image's blur once, on a canvas, and lays it over the last, where it
+   * fades in: the layer under it stays whole until then, so the background
+   * never dims. No filter here, so the colours cannot shift while it fades.
+   */
+  .viewer-backdrops {
     position: absolute;
     inset: 0;
     display: block;
+  }
+
+  .viewer-backdrop {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    /* Dark enough that white text reads over an all-white glacier: white comes out #666, 5.7:1. */
-    filter: blur(90px) saturate(1.5) brightness(0.4);
-    transform: scale(1.4);
-    opacity: 0;
-    /* The outgoing layer waits for the incoming one, on top, to fade in: the background never dims between them. */
-    transition: opacity 400ms ease-out 400ms;
-  }
-
-  .viewer-backdrop.on {
-    opacity: 1;
-    transition-delay: 0s;
+    animation: fade-in 400ms ease-out;
   }
 
   :is(.viewer-prev, .viewer-next) {

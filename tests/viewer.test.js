@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { load, loadPage, settle } from "./helpers/browser.js";
 
 const { document, window, setPhone } = await loadPage();
-const { openViewer } = await load("js/viewer.js");
+const { openViewer, BACKDROP_BRIGHTNESS } = await load("js/viewer.js");
 const { h } = await load("js/ui.js");
 
 const click = (node) => node.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
@@ -170,55 +170,149 @@ test("on the desktop a click outside the image closes the viewer; the image, the
   assert.equal(isOpen(), false, "on the desktop the area around the image closes it");
 });
 
-test("the phone's background is one blurred layer that stays put and follows the shown image, once its picture has loaded", async () => {
+/*
+ * On the phone, where the background shows. jsdom neither decodes pictures
+ * nor draws on canvases: decode() here waits for the test to settle each
+ * picture, 400 by 300 pixels, and getContext() hands out a context that
+ * records what is filled. Everything is undone after test `t`.
+ */
+function fakeDrawing(t) {
+  const decodes = new Map();
+  const fills = [];
+  const image = window.HTMLImageElement.prototype;
+  image.decode = function () {
+    return new Promise((resolve, reject) => decodes.set(this.getAttribute("src"), { resolve, reject }));
+  };
+  t.after(() => delete image.decode);
+  t.mock.getter(image, "naturalWidth", () => 400);
+  t.mock.getter(image, "naturalHeight", () => 300);
+  t.mock.method(window.HTMLCanvasElement.prototype, "getContext", () => {
+    const ctx = {
+      drawImage() {},
+      fillRect() {
+        fills.push({ mode: ctx.globalCompositeOperation, style: ctx.fillStyle });
+      },
+    };
+    return ctx;
+  });
+  setPhone(true);
+  t.after(() => {
+    closeIfOpen();
+    setPhone(false);
+  });
+  return {
+    fills,
+    asked: (src) => decodes.has(src),
+    async decoded(src, ok = true) {
+      const pending = decodes.get(src);
+      if (ok) pending.resolve();
+      else pending.reject(new Error("broken"));
+      await settle();
+    },
+  };
+}
+
+const backdropLayers = () => [...dialog().querySelectorAll(".viewer-backdrops canvas.viewer-backdrop")];
+
+test("the phone's background lies outside the track, and follows the shown image once its blur is drawn, from its first file", async (t) => {
+  const drawing = fakeDrawing(t);
   const { list } = items();
   openViewer(list, 1, {});
-  const layers = [...dialog().querySelectorAll("img.viewer-backdrop")];
-  assert.equal(layers.length, 2, "two layers, to cross-fade");
-  for (const layer of layers) {
-    assert.equal(
-      dialog().querySelector(".viewer-track").contains(layer),
-      false,
-      "not in the track, so a swipe does not move it",
-    );
-    assert.equal(layer.getAttribute("aria-hidden"), "true");
-  }
-  const shown = () => dialog().querySelectorAll("img.viewer-backdrop.on");
-  const loading = (src) => layers.find((layer) => layer.getAttribute("src") === src);
-  const loaded = (src) => loading(src).dispatchEvent(new window.Event("load"));
-  assert.equal(shown().length, 0, "nothing fades in before its picture has loaded");
-  loaded("https://thumb/1.jpg");
-  assert.equal(shown().length, 1);
-  assert.equal(shown()[0].getAttribute("src"), "https://thumb/1.jpg", "the stand-in first");
-  await settle();
-  assert.equal(shown()[0].getAttribute("src"), "https://thumb/1.jpg", "the large file's URL alone changes nothing");
-  loaded("https://big/1.jpg");
-  assert.equal(shown().length, 1);
-  assert.equal(shown()[0].getAttribute("src"), "https://big/1.jpg", "then the large file, once loaded");
-  const before = shown()[0];
-  key(dialog(), "ArrowRight");
-  assert.equal(shown()[0], before, "the previous colours stay until the next picture has loaded");
-  loaded("https://thumb/2.jpg");
-  assert.equal(shown().length, 1);
-  assert.notEqual(shown()[0], before, "the other layer fades in");
-  assert.equal(shown()[0].getAttribute("src"), "https://thumb/2.jpg");
+  const holder = dialog().querySelector(".viewer-backdrops");
+  assert.equal(dialog().querySelector(".viewer-track").contains(holder), false, "a swipe does not move it");
+  assert.equal(holder.getAttribute("aria-hidden"), "true");
+  assert.equal(backdropLayers().length, 0, "nothing shows before the picture is drawn");
+  await drawing.decoded("https://thumb/1.jpg");
+  assert.equal(backdropLayers().length, 1, "the thumbnail's blur");
   assert.equal(
-    shown()[0].nextElementSibling,
-    dialog().querySelector(".viewer-track"),
-    "the incoming layer lies on top",
+    drawing.asked("https://big/1.jpg"),
+    false,
+    "the large file draws no second blur: it would look the same",
   );
+  const before = backdropLayers()[0];
+  key(dialog(), "ArrowRight");
+  assert.deepEqual(backdropLayers(), [before], "the previous colours stay until the next blur is drawn");
+  await drawing.decoded("https://thumb/2.jpg");
+  assert.equal(backdropLayers().length, 1, "without an animation to wait for, the layer under it goes at once");
+  assert.notEqual(backdropLayers()[0], before, "the next image's colours");
+  key(dialog(), "ArrowLeft");
+  await settle();
+  assert.equal(backdropLayers().length, 1);
+  assert.notEqual(backdropLayers()[0], before, "each layer is a copy, drawn afresh from the blur kept for its image");
+});
+
+test("a picture that fails keeps the background, and the slide's large file may draw it instead", async (t) => {
+  const drawing = fakeDrawing(t);
+  const { list } = items();
+  openViewer(list, 1, {});
+  await drawing.decoded("https://thumb/1.jpg", false);
+  assert.equal(backdropLayers().length, 0);
+  assert.ok(drawing.asked("https://big/1.jpg"), "the large file tries");
+  await drawing.decoded("https://big/1.jpg");
+  assert.equal(backdropLayers().length, 1);
+});
+
+test("the desktop draws no background, and crossing to the phone draws it", async (t) => {
+  const drawing = fakeDrawing(t);
+  setPhone(false);
+  const { list } = items();
+  openViewer(list, 1, {});
+  await settle();
+  assert.equal(drawing.asked("https://thumb/1.jpg"), false);
+  setPhone(true);
+  await drawing.decoded("https://big/1.jpg");
+  assert.equal(backdropLayers().length, 1, "from the file the slide shows by then");
+});
+
+test("the blur is darkened so white text reads over a white glacier, without a text shadow", async (t) => {
+  const drawing = fakeDrawing(t);
+  const { list } = items();
+  openViewer(list, 1, {});
+  await drawing.decoded("https://thumb/1.jpg");
+  /* White at 0.4 is #666: white text on it has a contrast of about 5.7:1, past the 4.5:1 that WCAG asks. */
+  const grey = Math.round(255 * BACKDROP_BRIGHTNESS);
+  assert.ok(BACKDROP_BRIGHTNESS <= 0.4, `brightness ${BACKDROP_BRIGHTNESS}`);
+  assert.deepEqual(drawing.fills, [{ mode: "multiply", style: `rgb(${grey} ${grey} ${grey})` }]);
+  const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.viewer[\w-]*\s*{[^}]*text-shadow/, "no text shadow in the viewer");
+});
+
+test("on the phone each background fades in over the last, with no CSS filter to draw again while it does", () => {
+  const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  const phone = [...css.matchAll(/@media \(max-width: 640px\)\s*{([\s\S]*?)\n}/g)].map((m) => m[1]).join("\n");
+  const rule = /\.viewer-backdrop\s*{([^}]*)}/.exec(phone)?.[1] ?? "";
+  assert.match(rule, /animation:\s*fade-in\b/);
+  assert.match(rule, /object-fit:\s*cover/, "the picture's shape, cropped to the viewer's");
+  assert.doesNotMatch(rule, /filter/);
+  assert.match(css, /@keyframes fade-in\s*{\s*from\s*{\s*opacity:\s*0;/);
+});
+
+test("on the desktop an arrow key cuts to the next image; on the phone it scrolls there", () => {
+  const { list } = items(["https://big/0.jpg", "https://big/1.jpg", "https://big/2.jpg", "https://big/3.jpg"]);
+  openViewer(list, 0, {});
+  const track = dialog().querySelector(".viewer-track");
+  const behaviours = [];
+  track.scrollTo = ({ behavior }) => behaviours.push(behavior);
+  key(dialog(), "ArrowRight");
+  click(dialog().querySelector(".viewer-next"));
+  assert.deepEqual(behaviours.splice(0), ["instant", "instant"]);
+  setPhone(true);
+  try {
+    /* Crossing the breakpoint centres the slide again, at once. */
+    behaviours.length = 0;
+    key(dialog(), "ArrowLeft");
+    assert.deepEqual(behaviours, ["smooth"]);
+  } finally {
+    setPhone(false);
+  }
+  delete track.scrollTo;
   closeIfOpen();
 });
 
-test("on the phone the outgoing background fades only after the incoming one, so the background never dims", () => {
-  const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  const phone = [...css.matchAll(/@media \(max-width: 640px\)\s*{([\s\S]*?)\n}/g)].map((m) => m[1]).join("\n");
-  assert.match(phone, /\.viewer-backdrop\s*{[^}]*transition:\s*opacity 400ms ease-out 400ms/);
-  assert.match(phone, /\.viewer-backdrop\.on\s*{[^}]*transition-delay:\s*0s/);
-});
-
-test("an arrow's smooth scroll does not flip the counter back on its way, and a second press starts from its target", () => {
+test("on the phone an arrow key's smooth scroll does not flip the counter back on its way, and a second press starts from its target", (t) => {
   const { list } = items(["https://big/0.jpg", "https://big/1.jpg", "https://big/2.jpg", "https://big/3.jpg"]);
+  setPhone(true);
+  t.after(() => setPhone(false));
   openViewer(list, 0, {});
   const track = dialog().querySelector(".viewer-track");
   const slides = [...track.querySelectorAll(".viewer-slide")];
@@ -310,15 +404,6 @@ test("the neighbours show their thumbnails at once, so a swipe never reveals an 
   closeIfOpen();
 });
 
-test("on the phone the blur alone keeps white text readable over a white glacier: no text shadow", () => {
-  const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  const phone = [...css.matchAll(/@media \(max-width: 640px\)\s*{([\s\S]*?)\n}/g)].map((m) => m[1]).join("\n");
-  const brightness = Number(/\.viewer-backdrop\s*{[^}]*brightness\(([\d.]+)\)/.exec(phone)?.[1]);
-  /* White at 0.4 is #666: white text on it has a contrast of about 5.7:1, past the 4.5:1 that WCAG asks. */
-  assert.ok(brightness <= 0.4, `brightness ${brightness}`);
-  assert.doesNotMatch(css, /\.viewer[\w-]*\s*{[^}]*text-shadow/, "no text shadow in the viewer");
-});
-
 test("a swipe makes the slide nearest the track's left edge current, whatever the gap between slides", () => {
   const { list } = items(["https://big/0.jpg", "https://big/1.jpg", "https://big/2.jpg", "https://big/3.jpg"]);
   openViewer(list, 0, {});
@@ -354,7 +439,7 @@ test("the layer pane and the dialog share the light scrim, and the desktop viewe
   );
   assert.match(rule("dialog\\.viewer"), /background:\s*var\(--scrim-strong\)/, "the full-screen dialog is the scrim");
   const phone = [...css.matchAll(/@media \(max-width: 640px\)\s*{([\s\S]*?)\n}/g)].map((m) => m[1]).join("\n");
-  assert.match(phone, /\.viewer-backdrop\s*{[^}]*filter:\s*blur\(/);
+  assert.match(phone, /\.viewer-backdrops\s*{[^}]*display:\s*block/, "and the phone's background over it");
 });
 
 test("crossing the breakpoint keeps the viewer open on the same image", () => {
