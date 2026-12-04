@@ -7,8 +7,9 @@
   },
   "files": {
     // The fixtures copy the mirror's and the services' responses as they are,
-    // and scripts/make_layer_previews.py writes js/previews.js.
-    "includes": ["**", "!tests/fixtures", "!js/previews.js"]
+    // and scripts/make_layer_previews.py writes js/previews.js. Claude Code's
+    // worktrees in .claude hold their own checkout, biome.jsonc included.
+    "includes": ["**", "!tests/fixtures", "!js/previews.js", "!!.claude"]
   },
   "formatter": {
     "enabled": true,
