@@ -21,10 +21,10 @@ const MAP_OPTIONS = new Set([
   "style",
   "center",
   "zoom",
+  "minZoom",
   "maxZoom",
   "attributionControl",
   "dragRotate",
-  "transformCameraUpdate",
   "zoomLevelsToOverscale",
   "interactive",
   "pixelRatio",
@@ -60,9 +60,12 @@ export class FakeMap {
      */
     this.screen = { origin: [0, 0], scale: 1 };
     this.center = { lng: options.center?.[0] ?? 0, lat: options.center?.[1] ?? 0 };
-    /* MapLibre's default limit, and like MapLibre the fake keeps every zoom within it. */
+    /* MapLibre's default limits, and like MapLibre the fake keeps every zoom within them. */
+    this.minZoom = options.minZoom ?? -2;
     this.maxZoom = options.maxZoom ?? 22;
-    this.zoom = Math.min(options.zoom ?? 0, this.maxZoom);
+    this.zoom = this.#clampZoom(options.zoom ?? 0);
+    /** The constraint the page set with setTransformConstrain. */
+    this.constrain = null;
     this.pitch = 0;
     this.bearing = 0;
     for (const layer of options.style?.layers ?? []) {
@@ -247,6 +250,22 @@ export class FakeMap {
     return this.terrain;
   }
 
+  #clampZoom(zoom) {
+    return Math.max(this.minZoom, Math.min(zoom, this.maxZoom));
+  }
+
+  setTransformConstrain(constrain) {
+    this.constrain = constrain;
+  }
+
+  getMinZoom() {
+    return this.minZoom;
+  }
+
+  getMaxZoom() {
+    return this.maxZoom;
+  }
+
   fitBounds(bounds, options = {}) {
     this.calls.push(`fitBounds ${JSON.stringify(bounds)}`);
     this.lastFit = { bounds, options };
@@ -255,7 +274,7 @@ export class FakeMap {
 
   jumpTo(options) {
     if (options.center) this.center = { lng: options.center[0], lat: options.center[1] };
-    if (options.zoom !== undefined) this.zoom = Math.min(options.zoom, this.maxZoom);
+    if (options.zoom !== undefined) this.zoom = this.#clampZoom(options.zoom);
     this.calls.push(`jumpTo ${options.center} z${options.zoom}`);
     this.fire("moveend");
   }
@@ -267,7 +286,7 @@ export class FakeMap {
    */
   easeTo(options, eventData = {}) {
     if (options.center) this.center = { lng: options.center[0], lat: options.center[1] };
-    if (options.zoom !== undefined) this.zoom = Math.min(options.zoom, this.maxZoom);
+    if (options.zoom !== undefined) this.zoom = this.#clampZoom(options.zoom);
     if (options.pitch !== undefined) this.pitch = options.pitch;
     if (options.bearing !== undefined) this.bearing = options.bearing;
     this.calls.push(`easeTo ${JSON.stringify(options)}`);
@@ -360,11 +379,15 @@ export class FakeMap {
     for (const fn of [...(this.handlers[event] ?? [])]) fn(payload);
   }
 
-  /** The canvas, 1024 x 768 CSS px as getBounds() has it; `toDataURL` names the view it would show. */
+  /**
+   * The canvas, 1024 x 768 CSS px as getBounds() has it, with the size
+   * MapLibre writes into its style; `toDataURL` names the view it would show.
+   */
   getCanvas() {
     return {
       clientWidth: 1024,
       clientHeight: 768,
+      style: { width: "1024px", height: "768px" },
       toDataURL: (type) => `data:${type};view=${this.zoom}/${this.center.lng}/${this.center.lat}`,
     };
   }
@@ -380,12 +403,12 @@ export class FakeMap {
   }
 
   zoomIn() {
-    this.zoom = Math.min(this.zoom + 1, this.maxZoom);
+    this.zoom = this.#clampZoom(this.zoom + 1);
     this.calls.push("zoomIn");
   }
 
   zoomOut() {
-    this.zoom -= 1;
+    this.zoom = this.#clampZoom(this.zoom - 1);
     this.calls.push("zoomOut");
   }
 

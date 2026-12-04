@@ -16,7 +16,7 @@ function parseView(hash) {
   const parts = hash.replace(/^#/, "").split("/");
   if (parts.length !== 3 || !parts.every((part) => NUMBER.test(part))) return null;
   const [zoom, lat, lon] = parts.map(Number);
-  if (zoom < 0 || zoom > 24 || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  if (zoom < -2 || zoom > 24 || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
   return { zoom, lat, lon };
 }
 

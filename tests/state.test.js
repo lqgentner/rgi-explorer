@@ -47,12 +47,20 @@ test("a glacier id of the wrong case or with padding is dropped", () => {
   }
 });
 
+test("a zoomed-out view near a pole, below zoom 0, round-trips", () => {
+  /* The smallest globe is at zoom 0.5 on the equator, and about -0.8 when held at 66°. */
+  const url = "https://x/rgi-explorer/#-0.82/66.4/10";
+  const s = parseState(new URL(url));
+  assert.deepEqual(s.view, { zoom: -0.82, lat: 66.4, lon: 10 });
+  assert.equal(writeState(s, new URL(url)), url);
+});
+
 test("a hash out of range or half numeric gives no view", () => {
   for (const hash of [
     "#11/91/0",
     "#11/0/181",
     "#25/0/0",
-    "#-1/0/0",
+    "#-2.5/0/0",
     "#11/-91/0",
     "#11/0/-181",
     "#Infinity/0/0",

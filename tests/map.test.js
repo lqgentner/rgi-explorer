@@ -52,6 +52,12 @@ test("the map zooms no deeper than 18, a deeper link included", async () => {
   assert.equal(map.getZoom(), 18);
 });
 
+test("the globe shrinks no smaller than at zoom 0.5 on the equator", async () => {
+  const { map } = await build("#0/0/0");
+  assert.equal(map.options.minZoom, 0.5);
+  assert.equal(map.getZoom(), 0.5);
+});
+
 test("the imagery source reads through the esri protocol, which createMap registers", async () => {
   const url = "https://lqgentner.github.io/rgi-explorer/?base=imagery";
   const page = await loadPage({ url, fetch: fetchFixture });
@@ -740,12 +746,49 @@ test("past the archive's deepest zoom the tiles are stretched, not cut", async (
 });
 
 test("the centre stops at the Mercator edge, from a link and from the camera", async () => {
+  /* jsdom lays nothing out: a canvas 0 px tall leaves only the Mercator edge. */
   const { map } = await build("#2/90/10");
   assert.deepEqual(map.options.center, [10, 85.05]);
-  const update = map.options.transformCameraUpdate;
-  const { center } = update({ center: { lng: 20, lat: -89.5 } });
-  assert.deepEqual([center.lng, center.lat], [20, -85.05]);
-  assert.deepEqual(update({ center: { lng: 20, lat: 60 } }), {}, "a centre inside the edge moves freely");
+  /* On the fake's 768 px canvas the flat map keeps 384 px inside the edge, where MapLibre's own constraint stops. */
+  const { center } = map.constrain({ lng: 20, lat: -89.5 }, 12);
+  assert.equal(center.lng, 20);
+  assert.ok(Math.abs(center.lat + 85.04544) < 1e-5, `stopped at ${center.lat}`);
+  const inside = { lng: 20, lat: 60 };
+  assert.deepEqual(map.constrain(inside, 12), { center: inside, zoom: 12 }, "a centre inside the edge moves freely");
+});
+
+test("on the 1024 x 768 canvas, a small globe's centre keeps back from the poles, at the same globe size", async () => {
+  const { map } = await build();
+  const { center, zoom } = map.constrain({ lng: 20, lat: 80 }, 0);
+  assert.equal(center.lng, 20);
+  assert.ok(center.lat > 0 && center.lat < 80, `held at ${center.lat}`);
+  assert.ok(zoom > 0, "nearer the equator, the same globe takes a higher zoom");
+  const zoomedIn = { lng: 20, lat: 80 };
+  assert.deepEqual(map.constrain(zoomedIn, 8), { center: zoomedIn, zoom: 8 }, "zoomed in, the centre moves freely");
+});
+
+test("the constraint keeps the zoom limits, the smallest by the globe's size", async () => {
+  const { map } = await build();
+  const equator = { lng: 0, lat: 0 };
+  assert.equal(map.constrain(equator, 20).zoom, 18);
+  assert.equal(map.constrain(equator, -1).zoom, 0.5);
+  /* At 60° the same zoom draws a globe twice as large, so the smallest is a zoom lower. */
+  const north = { lng: 0, lat: 60 };
+  assert.ok(Math.abs(map.constrain(north, -3).zoom + 0.5) < 1e-9);
+});
+
+test("a link from the canvas's size holds its centre back from the poles at once", async () => {
+  const url = "https://lqgentner.github.io/rgi-explorer/#1/80/20";
+  const page = await loadPage({ url, fetch: fetchFixture });
+  const container = page.document.getElementById("map");
+  Object.defineProperty(container, "clientWidth", { value: 1600 });
+  Object.defineProperty(container, "clientHeight", { value: 1000 });
+  const { createMap } = await load("js/map.js");
+  await createMap(container, await loadCatalog(ROOT), parseState(new URL(url)));
+  const [lon, lat] = page.map.options.center;
+  assert.equal(lon, 20);
+  assert.ok(lat > 0 && lat < 80, `held at ${lat}`);
+  assert.ok(page.map.options.zoom > 1);
 });
 
 test("North Asia and Antarctic Mainland fit without throwing", async () => {
@@ -1025,4 +1068,50 @@ test("over imagery each label's colours turn round in lightness, in an opaque, h
   assert.equal(paint("complex-labels", "text-color"), "#00668a");
   rgiMap.setBase("imagery");
   assert.equal(paint("glacier-labels", "text-halo-color"), "rgba(0, 0, 0, 1)");
+});
+
+test("the centre keeps back from the poles while the globe is small, and keeps the globe's size when held", async () => {
+  await loadPage();
+  const { holdFromPoles } = await load("js/map.js");
+  const radius = ({ lat, zoom }) => (512 * 2 ** zoom) / (2 * Math.PI * Math.cos((lat * Math.PI) / 180));
+  /* A globe 1,000 px tall on a 1,000 px canvas: the pole stays 200 px from the centre, so near 66°. */
+  const zoom = Math.log2((500 * 2 * Math.PI * Math.cos((80 * Math.PI) / 180)) / 512);
+  const held = holdFromPoles(80, zoom, 1000, 1000);
+  assert.ok(Math.abs(held.lat - (Math.acos(0.4) * 180) / Math.PI) < 1e-9, `held at ${held.lat}`);
+  assert.ok(Math.abs(radius(held) - 500) < 1e-6, "the same globe size on screen");
+  assert.equal(holdFromPoles(-80, zoom, 1000, 1000).lat, -held.lat, "the south pole too");
+  assert.deepEqual(holdFromPoles(60, held.zoom, 1000, 1000), { lat: 60, zoom: held.zoom }, "nearer the equator");
+  assert.deepEqual(holdFromPoles(80, 8, 1000, 1000), { lat: 80, zoom: 8 }, "zoomed in, Svalbard's latitude is free");
+  assert.ok(Math.abs(holdFromPoles(89, 8, 1000, 1000).lat - 85.05) < 1e-9, "never past the Mercator edge");
+  /* A globe 400 px across on the same canvas: the pole stays 80 px, 0.4 of its radius, from the centre. */
+  const small = Math.log2((200 * 2 * Math.PI * Math.cos((80 * Math.PI) / 180)) / 512);
+  const heldSmall = holdFromPoles(80, small, 1000, 1000);
+  assert.ok(Math.abs(heldSmall.lat - held.lat) < 1e-9, "a globe smaller than the canvas stops where a full one does");
+  assert.ok(Math.abs(radius(heldSmall) - 200) < 1e-6);
+});
+
+test("on the flat map half the canvas's height stays inside the tiles' edge, and the limit fades in", async () => {
+  await loadPage();
+  const { holdFromPoles } = await load("js/map.js");
+  /* Pixels from the tiles' north edge to a latitude, on the flat map at a zoom. */
+  const fromEdge = (lat, zoom) => {
+    const y = (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
+    return y * 512 * 2 ** zoom;
+  };
+  for (const zoom of [12, 14]) {
+    const held = holdFromPoles(89, zoom, 1280, 800);
+    assert.ok(Math.abs(fromEdge(held.lat, zoom) - 400) < 1e-6, `zoom ${zoom}: ${fromEdge(held.lat, zoom)} px`);
+    assert.equal(held.zoom, zoom, "the flat map's scale stays");
+    assert.equal(holdFromPoles(-89, zoom, 1280, 800).lat, -held.lat, "the south edge too");
+  }
+  /* Deeper, 85.05° stops the centre first, which keeps the edge further off. */
+  assert.ok(fromEdge(holdFromPoles(89, 18, 1280, 800).lat, 18) > 400);
+  /* Between zoom 11 and 12 the limit moves a little at a time, not half a canvas at once. */
+  let last = holdFromPoles(89, 11, 1280, 800).lat;
+  assert.ok(Math.abs(last - 85.05) < 1e-9, "on the globe, the Mercator edge");
+  for (let zoom = 11.1; zoom <= 12.001; zoom += 0.1) {
+    const lat = holdFromPoles(89, zoom, 1280, 800).lat;
+    assert.ok(lat <= last && last - lat < 0.003, `zoom ${zoom.toFixed(1)}: ${last} to ${lat}`);
+    last = lat;
+  }
 });
