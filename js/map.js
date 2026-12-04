@@ -666,23 +666,39 @@ const POLE_MARGIN = 0.2;
 /* MapLibre's own limit for the globe's scale at a latitude. */
 const SCALE_MAX_LAT = 85.051129;
 const cosLat = (lat) => Math.cos((Math.min(Math.abs(lat), SCALE_MAX_LAT) * Math.PI) / 180);
+/* MapLibre's globe turns into the flat Mercator map between these zooms. */
+const FLAT_FROM = 11;
+const FLAT_AT = 12;
+/** The latitude at a Mercator y, 0 at the tiles' north edge and 1 at their south edge. */
+const latOfMercatorY = (y) => (360 / Math.PI) * Math.atan(Math.exp(Math.PI * (1 - 2 * y))) - 90;
 
 /**
- * The centre latitude and zoom of a proposed view, with the centre held back
- * from the poles by POLE_MARGIN of `side` pixels, the canvas's shorter side,
- * or of the globe's diameter if that is smaller. The globe's radius on screen
- * is MapLibre's `512 * 2^zoom / (2π cos lat)`, and the pole sits about
- * `radius * cos lat` from the centre. A centre moved back keeps the globe's
- * size on screen, so the zoom changes with it, as MapLibre's
+ * The centre latitude and zoom of a proposed view on a canvas `width` by
+ * `height` CSS pixels, with the centre held back from the poles.
+ *
+ * On the globe the pole stays POLE_MARGIN of the canvas's shorter side from
+ * the centre, or of the globe's diameter if that is smaller. The globe's
+ * radius on screen is MapLibre's `512 * 2^zoom / (2π cos lat)`, and the pole
+ * sits about `radius * cos lat` from the centre. A centre moved back keeps the
+ * globe's size on screen, so the zoom changes with it, as MapLibre's
  * zoom-and-planet-size example does when it changes latitude.
+ *
+ * On the flat map half the canvas's height stays inside the tiles' edge, as
+ * MapLibre's own constraint keeps it, so nothing past the edge shows. The
+ * flat map's limit takes over across the zooms where the globe flattens, so
+ * the limit does not jump half a canvas at once.
  */
-export function holdFromPoles(lat, zoom, side) {
+export function holdFromPoles(lat, zoom, width, height) {
   const radius = (512 * 2 ** zoom) / (2 * Math.PI * cosLat(lat));
-  const ratio = (POLE_MARGIN * Math.min(side, 2 * radius)) / radius;
-  const limit = Math.min(MAX_LAT, (Math.acos(ratio) * 180) / Math.PI);
+  const ratio = (POLE_MARGIN * Math.min(width, height, 2 * radius)) / radius;
+  const onGlobe = Math.min(MAX_LAT, (Math.acos(ratio) * 180) / Math.PI);
+  const onFlat = latOfMercatorY(height / 2 / (512 * 2 ** zoom));
+  const flatness = Math.max(0, Math.min(1, (zoom - FLAT_FROM) / (FLAT_AT - FLAT_FROM)));
+  const limit = Math.min(MAX_LAT, onGlobe + (onFlat - onGlobe) * flatness);
   if (Math.abs(lat) <= limit) return { lat, zoom };
   const held = Math.sign(lat) * limit;
-  return { lat: held, zoom: zoom + Math.log2(cosLat(held) / cosLat(lat)) };
+  /* The flat map's scale does not change with latitude. */
+  return { lat: held, zoom: zoom + (1 - flatness) * Math.log2(cosLat(held) / cosLat(lat)) };
 }
 
 /**
@@ -705,7 +721,7 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   const { maplibregl } = globalThis;
   maplibregl.addProtocol(IMAGERY_PROTOCOL, imageryTile);
   const view = state.view ?? startView();
-  const start = holdFromPoles(clampLat(view.lat), view.zoom, Math.min(container.clientWidth, container.clientHeight));
+  const start = holdFromPoles(clampLat(view.lat), view.zoom, container.clientWidth, container.clientHeight);
   /* The status line holds every credit, so MapLibre adds no attribution control. */
   const map = new maplibregl.Map({
     container,
@@ -728,8 +744,8 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   });
   /*
    * The centre keeps back from the poles (holdFromPoles), so a zoom out around
-   * a point near the equator does not swing the globe onto one, and stops at
-   * the Mercator edge, as the tiles do. A constraint, unlike
+   * a point near the equator does not swing the globe onto one, and the flat
+   * map shows nothing past the tiles' edge. A constraint, unlike
    * transformCameraUpdate, also holds the camera a gesture builds on, so a drag
    * past the limit turns back at once. It replaces MapLibre's own, so it also
    * keeps the zoom limits, the lower one by the globe's size, as MapLibre's
@@ -738,9 +754,10 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
    */
   map.setTransformConstrain((lngLat, zoom) => {
     const { style } = map.getCanvas();
-    const side = Math.min(Number.parseFloat(style.width), Number.parseFloat(style.height)) || 0;
+    const width = Number.parseFloat(style.width) || 0;
+    const height = Number.parseFloat(style.height) || 0;
     const lowest = map.getMinZoom() + Math.log2(cosLat(lngLat.lat));
-    const held = holdFromPoles(lngLat.lat, Math.max(lowest, Math.min(zoom, map.getMaxZoom())), side);
+    const held = holdFromPoles(lngLat.lat, Math.max(lowest, Math.min(zoom, map.getMaxZoom())), width, height);
     return {
       center: held.lat === lngLat.lat ? lngLat : new maplibregl.LngLat(lngLat.lng, held.lat),
       zoom: Math.min(held.zoom, map.getMaxZoom()),
