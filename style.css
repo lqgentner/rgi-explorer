@@ -18,11 +18,10 @@
    * button's icon. Between --accent and the glaciers' outlines on the same
    * OKLCH ramp (0.55 0.13 242), a little bluer: lighter than the accent, yet
    * darker than the outlines, so they do not swallow it (4.5:1 on a
-   * glacier's fill). The icon's circle is a tint of it (0.90 0.038 242), and
-   * the heading cone takes the ring's blue, which imagery does not swallow.
+   * glacier's fill). The heading cone takes the ring's blue, which imagery
+   * does not swallow.
    */
   --location: #0278b6;
-  --location-tint: #c9e2f6;
   --location-cone: var(--ring);
   --surface: #fff;
   --text: #14232b;
@@ -803,42 +802,64 @@ button:focus-visible {
 }
 
 /*
- * The locate button's icon: the map's location dot, white-ringed, in its
- * accuracy circle, which fills most of the button as a plain tint strong
- * enough to show on the white button.
+ * The locate button's icon: after Lucide's locate, drawn at 20 px on their
+ * 24-unit grid with their 2-unit stroke like the icons beside it. A press adds the
+ * map's dot in its middle, breathing, faster than the map's, while it finds
+ * the reader; the icon turns blue once the map shows them.
  */
 .locate-icon {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--location-tint);
+  width: 20px;
+  height: 20px;
+  color: var(--text);
 }
 
-.locate-icon::after {
-  position: absolute;
-  inset: 32%;
-  border-radius: 50%;
-  background: var(--location);
-  box-shadow: 0 0 0 2px #fff;
-  content: "";
+.locate-lines {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
-/* Forced colours drop backgrounds and shadows, so the icon draws in the button's text colour. */
-@media (forced-colors: active) {
-  .locate-icon,
-  .locate-icon::after {
-    forced-color-adjust: none;
+.locate-dot {
+  display: none;
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.locate-btn:is([data-state="waiting"], [data-state="on"]) .locate-dot {
+  display: inline;
+}
+
+.locate-btn[data-state="on"] .locate-icon {
+  color: var(--location);
+}
+
+.locate-btn[data-state="waiting"] .locate-dot {
+  animation: locate-finding 1.6s infinite;
+}
+
+/* The map dot's breath, quicker: in 0.6 s, out 0.6 s, a 0.4 s rest. */
+@keyframes locate-finding {
+  0% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
 
-  .locate-icon {
-    background: none;
-    box-shadow: inset 0 0 0 1.5px ButtonText;
+  37.5% {
+    transform: scale(0.6);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
 
-  .locate-icon::after {
-    background: ButtonText;
-    box-shadow: none;
+  75%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .locate-btn[data-state="waiting"] .locate-dot {
+    animation: none;
   }
 }
 
@@ -1278,11 +1299,6 @@ button:focus-visible {
     width: 44px;
     height: 44px;
     border-radius: 50%;
-  }
-
-  .locate-icon {
-    width: 30px;
-    height: 30px;
   }
 
   /*

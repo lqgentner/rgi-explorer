@@ -31,12 +31,12 @@ const click = (node) => node.dispatchEvent(new window.MouseEvent("click", { bubb
 const button = () => $("#controls .locate-btn");
 const geolocate = () => page.map.controls[0];
 
-test("the button follows the zoom buttons, with the location dot for its icon", () => {
+test("the button follows the zoom buttons, with the locate icon and a dot for the location", () => {
   const names = [...$("#controls").children].map((n) => n.className);
   assert.equal(names.indexOf("locate-btn"), names.indexOf("zoom-control") + 1);
   assert.equal(button().getAttribute("aria-label"), "Show my location");
   const icon = button().querySelector(".locate-icon");
-  assert.ok(icon, "the dot, not a Lucide icon");
+  assert.ok(icon.querySelector(".locate-dot"), "drawn here, not from the Lucide sprite, so it holds the dot");
   assert.equal(icon.getAttribute("aria-hidden"), "true", "the button's label names it");
 });
 
@@ -106,11 +106,65 @@ test("a fix that fails takes the cone away and stops the compass; the next press
   await waitFor(() => !cone.element.hidden);
 });
 
-test("a position MapLibre draws no dot for, as after a refusal, shows no cone", () => {
+test("a compass allowed only after its fix failed does not start", async () => {
   const [cone] = page.map.markers;
-  geolocate().find(9, 47, { dot: false });
-  assert.equal(cone.map, null);
+  const ask = globalThis.DeviceOrientationEvent.requestPermission;
+  let allow;
+  globalThis.DeviceOrientationEvent.requestPermission = () => new Promise((resolve) => (allow = resolve));
+  geolocate().fail(3);
+  click(button());
+  geolocate().fail(3);
+  allow("granted");
+  await settle();
+  window.dispatchEvent(Object.assign(new window.Event("deviceorientation"), { webkitCompassHeading: 10 }));
+  await settle();
   assert.equal(cone.element.hidden, true);
+  assert.equal(cone.map, null);
+  globalThis.DeviceOrientationEvent.requestPermission = ask;
+});
+
+test("the button has no dot until a press, breathes until the fix, then is blue until the map moves", () => {
+  const state = () => [button().dataset.state ?? "off", button().title, button().getAttribute("aria-description")];
+  geolocate().fail(3);
+  assert.deepEqual(state(), ["off", "Show my location", null]);
+  click(button());
+  assert.deepEqual(state(), ["waiting", "Finding your location…", "Finding your location…"]);
+  assert.equal(button().getAttribute("aria-label"), "Show my location", "the label names the action, as before");
+  geolocate().find(8.5, 46.5);
+  assert.deepEqual(state(), ["on", "Showing your location", "Showing your location"]);
+  page.map.fire("movestart", { geolocateSource: true });
+  page.map.fire("movestart", Object.assign([{}], { keepsLocation: true }));
+  assert.equal(state()[0], "on", "MapLibre's own move and the zoom buttons' keep it on");
+  page.map.fire("movestart", { originalEvent: new window.MouseEvent("mousedown") });
+  assert.deepEqual(state(), ["off", "Show my location", null], "a pan leaves the location");
+  click(button());
+  geolocate().find(8.5, 46.5);
+  page.map.fire("movestart", {});
+  assert.equal(state()[0], "off", "so does a move the page makes, such as fitting a glacier");
+});
+
+test("the zoom buttons zoom about the middle, so they mark their moves as keeping the location", () => {
+  const calls = [];
+  const { zoomIn, zoomOut } = page.map;
+  page.map.zoomIn = (...args) => calls.push(["in", ...args]);
+  page.map.zoomOut = (...args) => calls.push(["out", ...args]);
+  click($(".zoom-control button[aria-label='Zoom in']"));
+  click($(".zoom-control button[aria-label='Zoom out']"));
+  assert.deepEqual(calls, [
+    ["in", {}, { keepsLocation: true }],
+    ["out", {}, { keepsLocation: true }],
+  ]);
+  Object.assign(page.map, { zoomIn, zoomOut });
+});
+
+test("a wait that hears nothing, as when Firefox's prompt is dismissed, ends on its own", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  click(button());
+  assert.equal(button().dataset.state, "waiting");
+  t.mock.timers.tick(29_000);
+  assert.equal(button().dataset.state, "waiting");
+  t.mock.timers.tick(1_000);
+  assert.equal(button().dataset.state, "off");
 });
 
 test("a refusal and a position not found each show a notice at the button", () => {
@@ -118,6 +172,14 @@ test("a refusal and a position not found each show a notice at the button", () =
   assert.equal($("#notice").textContent, "Location access is off for this site.");
   geolocate().fail(3);
   assert.equal($("#notice").textContent, "Your location couldn't be found.");
+});
+
+test("after a refusal MapLibre draws no dot, so a later fix shows no cone and the button does not claim it", () => {
+  const [cone] = page.map.markers;
+  click(button());
+  geolocate().find(9, 47);
+  assert.equal(cone.map, null);
+  assert.equal(button().dataset.state, "off");
 });
 
 test("a browser without geolocation shows a notice and asks nothing", () => {

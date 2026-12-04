@@ -414,12 +414,6 @@ export class FakeMap {
     this.calls.push("zoomOut");
   }
 
-  /** The element MapLibre holds the canvas and the markers' elements in. */
-  getCanvasContainer() {
-    this.canvasContainer ??= document.createElement("div");
-    return this.canvasContainer;
-  }
-
   /** MapLibre's controls, in the order added. The page adds only the geolocate control. */
   addControl(control) {
     this.controls ??= [];
@@ -436,8 +430,8 @@ export class FakeMap {
 
 /**
  * MapLibre's geolocate control. It records its options and each trigger;
- * `find(lng, lat)` answers a trigger with a position, and draws a bare dot as
- * MapLibre does; `fail(code)` answers as the Geolocation API does when it
+ * `find(lng, lat)` answers a trigger with a position, after the camera move
+ * MapLibre makes; `fail(code)` answers as the Geolocation API does when it
  * can't give one.
  */
 export class FakeGeolocateControl {
@@ -462,13 +456,9 @@ export class FakeGeolocateControl {
     return this;
   }
 
-  /* As MapLibre: the dot goes into the map before the event, unless a refusal turned the control off (`dot: false`). */
-  find(lng, lat, { dot = true } = {}) {
-    const container = this.map.getCanvasContainer();
-    const drawn = container.querySelector(".maplibregl-user-location-dot");
-    if (dot && !drawn)
-      container.append(Object.assign(document.createElement("div"), { className: "maplibregl-user-location-dot" }));
-    if (!dot) drawn?.remove();
+  /* As MapLibre: the camera fits the position first, marking the move as its own, then the event. */
+  find(lng, lat) {
+    this.map.fire("movestart", { geolocateSource: true });
     const coords = { longitude: lng, latitude: lat, accuracy: 10 };
     for (const fn of this.handlers.geolocate ?? []) fn({ type: "geolocate", coords });
   }
