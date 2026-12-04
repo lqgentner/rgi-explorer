@@ -404,6 +404,11 @@ export class FakeMap {
     this.options.pixelRatio = ratio;
   }
 
+  zoomTo(zoom) {
+    this.zoom = this.#clampZoom(zoom);
+    this.calls.push(`zoomTo z${this.zoom}`);
+  }
+
   zoomIn() {
     this.zoom = this.#clampZoom(this.zoom + 1);
     this.calls.push("zoomIn");

@@ -564,7 +564,10 @@ function buildStyle(liberty, rgi, state) {
   };
 }
 
-/** MapLibre's padding, a number for every side or some of the sides, as four numbers. */
+/**
+ * MapLibre's padding, a number for every side or some of the sides, as four numbers.
+ * @param {number | { top?: number, right?: number, bottom?: number, left?: number }} [padding]
+ */
 function sides(padding = 0) {
   if (typeof padding === "number") return { top: padding, right: padding, bottom: padding, left: padding };
   const { top = 0, right = 0, bottom = 0, left = 0 } = padding ?? {};
@@ -909,7 +912,8 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
    * Where the locate button stands: "waiting" from a press until the fix or
    * an error, "on" from the fix until the camera moves the reader's place, and
    * "off" otherwise. MapLibre marks its own camera move to the fix; a resize
-   * and the page's zoom buttons, which zoom about the middle, keep it there.
+   * and the page's camera buttons, which then move about the reader's place
+   * (pivot), keep it there.
    * Firefox says nothing when its location prompt is dismissed, so a wait
    * ends on its own after LOCATE_WAIT_MS.
    */
@@ -926,7 +930,12 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
     locateState = state;
     for (const listener of locateListeners) listener(state);
   };
-  geolocate.on("geolocate", () => setLocateState(dotFrozen ? "off" : "on"));
+  /** @type {[number, number] | null} The reader's place at the last fix, where the dot is. */
+  let fix = null;
+  geolocate.on("geolocate", ({ coords }) => {
+    fix = [coords.longitude, coords.latitude];
+    setLocateState(dotFrozen ? "off" : "on");
+  });
   geolocate.on("error", () => setLocateState("off"));
   geolocate.on("outofmaxbounds", () => setLocateState("off"));
   map.on("movestart", (/** @type {any} */ event) => {
@@ -949,6 +958,36 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
     const dLng = ((((back.lng - lng) % 360) + 540) % 360) - 180;
     return Math.hypot(dLng * cos, back.lat - lat) <= SAME_PLACE_PX * perPx;
   };
+
+  /**
+   * The edges the panels cover now, as MapLibre padding; js/app.js says which through setCover.
+   * @type {() => Parameters<typeof sides>[0]}
+   */
+  let cover = () => 0;
+
+  /*
+   * The camera buttons turn, tilt and zoom about the reader's place while the
+   * locate button shows it, so the dot stays put even if a panel opened or
+   * closed since the fix. Otherwise they move about the middle of the map that
+   * the panels leave in view, where the fits and centerOn put what they show,
+   * and not about the canvas's middle, which a card or the phone's sheet
+   * moves off it. MapLibre's padding would do it too but stays on the map, so
+   * the map would slide whenever a panel opens; an `around` place for each
+   * ease does not. As easeTo options: `around` that place, or none where it is
+   * the canvas's middle or off the globe.
+   */
+  const pivot = () => {
+    if (locateState === "on" && fix) return { around: fix };
+    const { top, right, bottom, left } = sides(cover());
+    if (left === right && top === bottom) return {};
+    const canvas = map.getCanvas();
+    const point = { x: (canvas.clientWidth + left - right) / 2, y: (canvas.clientHeight + top - bottom) / 2 };
+    const place = map.unproject([point.x, point.y]);
+    const back = map.project([place.lng, place.lat]);
+    return Math.hypot(back.x - point.x, back.y - point.y) <= SAME_PLACE_PX ? { around: place } : {};
+  };
+  /* A move about the pivot leaves the reader's place where it is. */
+  const KEEPS_LOCATION = { keepsLocation: true };
 
   const api = {
     map,
@@ -1091,7 +1130,7 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       map.setTerrain(on ? { source: "terrain", exaggeration: 1 } : null);
       if (!move) return;
       requests += 1;
-      map.easeTo(on ? { pitch: TERRAIN_PITCH } : { pitch: 0, bearing: 0 });
+      map.easeTo({ ...(on ? { pitch: TERRAIN_PITCH } : { pitch: 0, bearing: 0 }), ...pivot() }, KEEPS_LOCATION);
     },
 
     /**
@@ -1102,20 +1141,25 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
     rotateBy(degrees) {
       requests += 1;
       const from = turnTo !== null && map.isMoving() ? turnTo : map.getBearing();
-      map.easeTo({ bearing: from + degrees });
+      map.easeTo({ bearing: from + degrees, ...pivot() }, KEEPS_LOCATION);
       turnTo = from + degrees;
     },
 
     /** Face north and level the camera. */
     faceNorth() {
       requests += 1;
-      map.easeTo({ bearing: 0, pitch: 0 });
+      map.easeTo({ bearing: 0, pitch: 0, ...pivot() }, KEEPS_LOCATION);
     },
 
-    /** Level the camera and keep its bearing. */
-    level() {
+    /**
+     * Level the camera and keep its bearing. With `afterTilt` it levels about
+     * the canvas's middle, which MapLibre's tilt by hand turns about, so the
+     * two cancel out.
+     */
+    level({ afterTilt = false } = {}) {
       requests += 1;
-      map.easeTo({ pitch: 0 });
+      if (afterTilt) map.easeTo({ pitch: 0 });
+      else map.easeTo({ pitch: 0, ...pivot() }, KEEPS_LOCATION);
     },
 
     /**
@@ -1216,15 +1260,23 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       map.jumpTo(options);
     },
 
-    /* About the middle, so a map that shows the reader still does. */
     zoomIn() {
       requests += 1;
-      map.zoomIn({}, { keepsLocation: true });
+      map.zoomTo(map.getZoom() + 1, pivot(), KEEPS_LOCATION);
     },
 
     zoomOut() {
       requests += 1;
-      map.zoomOut({}, { keepsLocation: true });
+      map.zoomTo(map.getZoom() - 1, pivot(), KEEPS_LOCATION);
+    },
+
+    /**
+     * Say which edges the panels cover, as a function that returns MapLibre's
+     * padding at the time of a move. The camera buttons turn, tilt and zoom
+     * about the middle of the rest; a new camera button should too.
+     */
+    setCover(read) {
+      cover = read;
     },
 
     /**
