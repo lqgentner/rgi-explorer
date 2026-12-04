@@ -13,6 +13,17 @@
   --bar: #4a9ac2;
   /* The tour's ring: the bars' brighter blue, which the map's imagery and the dark accent do not swallow. */
   --ring: #4a9ac2;
+  /*
+   * The reader's location: the dot, its accuracy circle and the locate
+   * button's icon. Between --accent and the glaciers' outlines on the same
+   * OKLCH ramp (0.55 0.13 242), a little bluer: lighter than the accent, yet
+   * darker than the outlines, so they do not swallow it (4.5:1 on a
+   * glacier's fill). The icon's circle is a tint of it (0.90 0.038 242), and
+   * the heading cone takes the ring's blue, which imagery does not swallow.
+   */
+  --location: #0278b6;
+  --location-tint: #c9e2f6;
+  --location-cone: var(--ring);
   --surface: #fff;
   --text: #14232b;
   --muted: #4f6570;
@@ -786,15 +797,148 @@ button:focus-visible {
   border-radius: 11px;
 }
 
-.locate-btn .icon,
 .help-btn .icon {
   width: 20px;
   height: 20px;
 }
 
+/*
+ * The locate button's icon: the map's location dot, white-ringed, in its
+ * accuracy circle, which fills most of the button as a plain tint strong
+ * enough to show on the white button.
+ */
+.locate-icon {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--location-tint);
+}
+
+.locate-icon::after {
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: var(--location);
+  box-shadow: 0 0 0 2px #fff;
+  content: "";
+}
+
+/* Forced colours drop backgrounds and shadows, so the icon draws in the button's text colour. */
+@media (forced-colors: active) {
+  .locate-icon,
+  .locate-icon::after {
+    forced-color-adjust: none;
+  }
+
+  .locate-icon {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px ButtonText;
+  }
+
+  .locate-icon::after {
+    background: ButtonText;
+    box-shadow: none;
+  }
+}
+
 /* MapLibre's geolocate control draws the dot; js/layers.js draws the button. */
 .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) {
   display: none;
+}
+
+/*
+ * The location dot, without MapLibre's pulse: its white outline thickens
+ * inward, thins again and rests, so the dot keeps its size. The marker
+ * owns the dot's own transform, so a white disc of fixed size sits behind a
+ * blue one that scales. A transform animation runs on the compositor and
+ * redraws neither the page nor the map. Above the cone, a marker of its own.
+ */
+.maplibregl-user-location-dot {
+  z-index: 1;
+  background: none;
+}
+
+/* 21 px across, all the time. */
+.maplibregl-user-location-dot::before {
+  inset: 0;
+  background: #fff;
+  box-shadow: 0 0 3px rgb(0 0 0 / 35%);
+  transform: scale(1.4);
+  animation: none;
+}
+
+.maplibregl-user-location-dot::after {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: none;
+  background: var(--location);
+  box-shadow: none;
+  animation: location-outline 4.8s infinite;
+}
+
+/*
+ * Like a breath: the blue disc shrinks from 18 px, inside a 1.5 px outline,
+ * to 13 px, inside a 4 px one, in 1.2 s, grows back more slowly, in 2 s, and
+ * rests 1.6 s. Each way eases as a half sine.
+ */
+@keyframes location-outline {
+  0% {
+    transform: scale(1.2);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  25% {
+    transform: scale(0.867);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  66.67%,
+  100% {
+    transform: scale(1.2);
+  }
+}
+
+/* A failed fix greys the dot and stills its outline at 2 px. */
+.maplibregl-user-location-dot-stale::after {
+  display: block;
+  background: #aaa;
+  animation: none;
+  transform: scale(1.133);
+}
+
+.maplibregl-user-location-accuracy-circle {
+  background-color: color-mix(in srgb, var(--location) 15%, transparent);
+}
+
+/* Without motion the dot holds its rest, which the cone's edges touch. */
+@media (prefers-reduced-motion: reduce) {
+  .maplibregl-user-location-dot::after {
+    animation: none;
+  }
+}
+
+/*
+ * The cone: a 40° wedge pointing up, whose edges touch the blue disc as it
+ * rests, 18 px across. For that its tip lies the disc's radius over sin 20°
+ * behind the dot's middle, and the part of the wedge behind the points it
+ * touches, the radius times sin 20° behind the middle, is cut away. It fades
+ * out over 48 px from the dot's middle.
+ */
+.location-heading {
+  width: 96px;
+  height: 96px;
+  background: conic-gradient(
+    from -20deg at 50% calc(50% + 9px / sin(20deg)),
+    color-mix(in srgb, var(--location-cone) 55%, transparent) 40deg,
+    transparent 0
+  );
+  mask-image:
+    radial-gradient(closest-side, #000 15%, transparent),
+    linear-gradient(#000 calc(50% + 9px * sin(20deg)), transparent 0);
+  mask-composite: intersect;
+  pointer-events: none;
 }
 
 .zoom-control {
@@ -1134,6 +1278,11 @@ button:focus-visible {
     width: 44px;
     height: 44px;
     border-radius: 50%;
+  }
+
+  .locate-icon {
+    width: 30px;
+    height: 30px;
   }
 
   /*

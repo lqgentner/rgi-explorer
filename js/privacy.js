@@ -141,7 +141,8 @@ function build() {
         "p",
         {},
         "When you press the location button, the page asks your browser where you are and shows it on the map. " +
-          "The page address then holds that view, as after any move.",
+          "The page address then holds that view, as after any move. On a phone it also reads the compass, " +
+          "which some browsers ask you for, to show which way you face. The compass stays in your browser.",
       ),
       h("h3", {}, "Services that receive your IP address"),
       h(

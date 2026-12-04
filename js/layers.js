@@ -502,6 +502,7 @@ export function mountZoom(root, rgiMap) {
 
 /**
  * Draw the button that shows the reader's location, in both layouts; `onLocate` hears its presses.
+ * Its icon is the location dot the map draws, with its accuracy circle, so the press and its answer look alike.
  *
  * @returns {HTMLElement}
  */
@@ -509,7 +510,7 @@ export function mountLocate(root, { onLocate }) {
   const button = h(
     "button",
     { type: "button", class: "locate-btn", "aria-label": "Show my location", title: "Show my location" },
-    icon("locate-fixed"),
+    h("span", { class: "locate-icon", "aria-hidden": "true" }),
   );
   button.addEventListener("click", onLocate);
   root.append(button);

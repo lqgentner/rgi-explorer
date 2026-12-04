@@ -13,6 +13,7 @@ import {
   TERRAIN_TILEJSON,
   TIMEOUT_MS,
 } from "./config.js";
+import { askCompass, watchHeading } from "./heading.js";
 import { IMAGERY_PROTOCOL, IMAGERY_TILES, imageryTile } from "./imagery.js";
 import { BASE_PAINT, rgiStyle, TOGGLES } from "./styles.js";
 import { PREVIEW_SPAN } from "./viewpreview.js";
@@ -849,6 +850,50 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   map.addControl(geolocate);
 
   /*
+   * The cone on the dot shows which way the phone points. It is a marker of
+   * its own, laid flat on the map, so MapLibre turns it with the map's bearing
+   * and tilts it with the pitch. It shows only with the dot and only while
+   * the compass gives a heading, which a device without one never does. A
+   * failed fix takes it away and stops the compass until the next press.
+   */
+  const coneElement = document.createElement("div");
+  coneElement.className = "location-heading";
+  coneElement.hidden = true;
+  const cone = new maplibregl.Marker({ element: coneElement, rotationAlignment: "map", pitchAlignment: "map" });
+  /** @type {(() => void) | null} */
+  let stopCompass = null;
+  let askingCompass = false;
+  const stopCone = () => {
+    cone.remove();
+    stopCompass?.();
+    stopCompass = null;
+    coneElement.hidden = true;
+  };
+  geolocate.on("geolocate", ({ coords }) => {
+    /* After a refusal MapLibre finds the reader but draws no dot, so the cone waits for one. */
+    if (!map.getCanvasContainer().querySelector(".maplibregl-user-location-dot")) {
+      stopCone();
+      return;
+    }
+    cone.setLngLat([coords.longitude, coords.latitude]).addTo(map);
+  });
+  geolocate.on("error", stopCone);
+  geolocate.on("outofmaxbounds", stopCone);
+  /* Safari asks for the compass only during a press; a refusal there is asked again at the next one. */
+  const startCompass = () => {
+    if (stopCompass || askingCompass) return;
+    askingCompass = true;
+    askCompass().then((granted) => {
+      askingCompass = false;
+      if (!granted || stopCompass) return;
+      stopCompass = watchHeading((heading) => {
+        if (heading !== null) cone.setRotation(heading);
+        coneElement.hidden = heading === null;
+      });
+    });
+  };
+
+  /*
    * Whether `lonLat`, drawn at the screen `point`, is on the near side of the
    * globe. A place on the far side projects onto the near side's disc, so the
    * place must also come back from its screen point: unproject finds the
@@ -1144,12 +1189,15 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
      * panels, as the page's other fits do, or answer false when the browser
      * has no geolocation. The position comes later, so the press counts as a
      * camera request now. Until MapLibre has set the control up, a press
-     * does nothing.
+     * does nothing. The first press that asks also asks for the compass:
+     * Safari asks for the motion sensors only during a press.
      */
     locate(padding) {
       if (!navigator.geolocation) return false;
       geolocate.options.fitBoundsOptions = { ...LOCATE_FIT, padding };
-      if (geolocate.trigger()) requests += 1;
+      if (!geolocate.trigger()) return true;
+      requests += 1;
+      startCompass();
       return true;
     },
 
