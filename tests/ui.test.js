@@ -243,3 +243,17 @@ test("modal runs a dialog's cancel and Escape through onEscape, and its backdrop
   assert.equal(custom.defaultPrevented, true);
   assert.equal(escapes, 2, "a cancel and an Escape each run onEscape, not close");
 });
+
+test("afterAnimation waits for the animation to end or be cancelled, and runs at once without one", (t) => {
+  const node = window.document.createElement("div");
+  const calls = [];
+  ui.afterAnimation(node, () => calls.push("none"));
+  assert.deepEqual(calls, ["none"], "jsdom runs no CSS: no animation");
+  t.mock.method(window, "getComputedStyle", () => ({ animationName: "fade-in" }));
+  ui.afterAnimation(node, () => calls.push("end"));
+  ui.afterAnimation(node, () => calls.push("cancel"));
+  assert.deepEqual(calls, ["none"]);
+  node.dispatchEvent(new window.Event("animationcancel"));
+  node.dispatchEvent(new window.Event("animationend"));
+  assert.deepEqual(calls, ["none", "end", "cancel"], "each once, whichever comes first");
+});

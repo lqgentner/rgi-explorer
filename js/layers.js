@@ -6,7 +6,7 @@
 
 import { GLACIERS, PREVIEWS } from "./previews.js";
 import { PALETTE, REGION_DASH } from "./styles.js";
-import { closeButton, h, icon, inertAround, modal, PHONE, svg } from "./ui.js";
+import { afterAnimation, closeButton, h, icon, inertAround, modal, PHONE, svg } from "./ui.js";
 import { imageryUrl } from "./viewpreview.js";
 
 const BASES = {
@@ -115,9 +115,29 @@ function preview(name) {
 }
 
 /**
- * Point `img` at `url` once that image has loaded, then call `done(url)`. The
- * old picture stays until then, and for good when the load fails or another
- * call or a direct `src` change comes first.
+ * Lay a copy of `img`'s picture over it, where style.css fades it out, so
+ * the picture `img` shows next cross-fades in. Nothing when `img` is not
+ * laid out: it shows nothing to fade.
+ */
+function fadeFrom(img) {
+  const old = img.getAttribute("src");
+  if (!old || !img.offsetParent) return;
+  const ghost = h("img", {
+    class: "picture-ghost",
+    src: old,
+    alt: "",
+    "aria-hidden": "true",
+    style: { left: `${img.offsetLeft}px`, top: `${img.offsetTop}px` },
+  });
+  img.after(ghost);
+  afterAnimation(ghost, () => ghost.remove());
+}
+
+/**
+ * Point `img` at `url` once that image has loaded, then call `done(url)`; the
+ * old picture fades out over it. The old picture stays until then, and for
+ * good when the load fails or another call or a direct `src` change comes
+ * first.
  */
 function swapImage(img, url, done) {
   img.dataset.want = url;
@@ -125,6 +145,7 @@ function swapImage(img, url, done) {
   const next = document.createElement("img");
   next.addEventListener("load", () => {
     if (img.dataset.want !== url) return;
+    fadeFrom(img);
     img.src = url;
     done(url);
   });

@@ -64,6 +64,25 @@ export function h(tag, props = {}, ...children) {
   return node;
 }
 
+/**
+ * Call `fn` once `node`'s CSS animation ends, or is cancelled, as when the
+ * node is hidden partway; at once when it has none.
+ */
+export function afterAnimation(node, fn) {
+  const { animationName } = window.getComputedStyle(node);
+  if (!animationName || animationName === "none") {
+    fn();
+    return;
+  }
+  const done = () => {
+    node.removeEventListener("animationend", done);
+    node.removeEventListener("animationcancel", done);
+    fn();
+  };
+  node.addEventListener("animationend", done);
+  node.addEventListener("animationcancel", done);
+}
+
 /** `items` without the empty ones, with `separator` between them, for a node's children. */
 export const joined = (items, separator) =>
   items.filter(Boolean).flatMap((item, i) => (i ? [separator, item] : [item]));

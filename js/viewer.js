@@ -7,7 +7,17 @@
  * and, on the desktop, a click outside the image close it.
  */
 
-import { closeDialog, h, icon, isDialogOpen, modal, openDialog, PHONE, closeButton as roundClose } from "./ui.js";
+import {
+  afterAnimation,
+  closeDialog,
+  h,
+  icon,
+  isDialogOpen,
+  modal,
+  openDialog,
+  PHONE,
+  closeButton as roundClose,
+} from "./ui.js";
 
 /**
  * @typedef {object} ViewerItem
@@ -28,13 +38,11 @@ let controls = null;
 let count = null;
 /* Tells a screen reader what the shown image is, and its place, as it changes. */
 let status = null;
-/* The phone's background: two blurred layers behind the track, cross-faded, so a swipe does not move it. */
-let backdrops = [];
-/* The picture the background should show; a layer fades in only once this has loaded. */
-let wanted = null;
+/* The phone's background, behind the track so a swipe does not move it: blurred pictures, each fading in over the last. */
+let backdrops = null;
 /* The slide an arrow's smooth scroll is heading to: until it gets there, the scroll does not choose the current image. */
 let aiming = null;
-/** The open viewer: { items, slides, srcs, credits, index, loaded, onClose, returnFocus }. */
+/** The open viewer: { items, slides, srcs, credits, blurs, wanted, index, loaded, onClose, returnFocus }. */
 let state = null;
 
 const isOpen = () => Boolean(dialog && isDialogOpen(dialog));
@@ -78,7 +86,7 @@ function load(i) {
   const setSrc = (src) => {
     img.src = src;
     mine.srcs[i] = src;
-    if (mine.index === i) backdrop(src);
+    if (mine.index === i) backdrop(i);
   };
   if (item.thumb) setSrc(item.thumb);
   mine.credits[i] = item.credit();
@@ -95,26 +103,104 @@ function load(i) {
     .catch(() => {});
 }
 
-/*
- * Fade the background to a blur of `src`, the slide's own file, so it costs
- * no download of its own. The hidden layer takes the new picture and, once
- * it has loaded, fades in on top; until then the shown colours stay.
+/* How many pixels tall the blur keeps of a picture: so few that only its colours remain. */
+const BLUR_ROWS = 5;
+/* How many pixels tall the drawn background is: style.css stretches it the rest of the way, smoothly from this size. */
+const BACKDROP_ROWS = BLUR_ROWS * 32;
+/* Dark enough that white text reads over an all-white glacier: white comes out #666, 5.7:1. */
+export const BACKDROP_BRIGHTNESS = 0.4;
+
+/**
+ * Draw `src` so blurred that only its colours remain, darkened, on a canvas
+ * of the picture's shape, which style.css crops to cover the viewer: halving
+ * the picture down to BLUR_ROWS tall averages every pixel of it, and
+ * doubling it back up to BACKDROP_ROWS bends the colours into smooth
+ * gradients. It is drawn once, as fixed pixels: a CSS filter is drawn again
+ * whenever the browser repaints the layer, as it fades and the track
+ * scrolls, and need not come out the same: on a phone the background
+ * lightened mid-swipe and darkened as it came to rest. A canvas without
+ * filters leaves out the saturation. Resolves with null when the picture
+ * fails.
+ *
+ * @param {string} src
+ * @returns {Promise<HTMLCanvasElement | null>}
  */
-function backdrop(src) {
-  if (!src || src === wanted) return;
-  wanted = src;
-  const shown = backdrops.find((layer) => layer.classList.contains("on"));
-  if (shown?.getAttribute("src") === src) return;
-  backdrops.find((layer) => layer !== shown).src = src;
+async function blur(src) {
+  try {
+    const picture = h("img", { src });
+    await picture.decode();
+    const { naturalWidth: width, naturalHeight: height } = picture;
+    const draw = (rows, from, filter = "none") => {
+      const to = h("canvas", { width: Math.max(1, Math.round((rows * width) / height)), height: rows });
+      const ctx = to.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.filter = filter;
+      ctx.drawImage(from, 0, 0, to.width, to.height);
+      return to;
+    };
+    let rows = BLUR_ROWS;
+    while (rows * 2 <= Math.min(height, 256)) rows *= 2;
+    let drawn = draw(rows, picture, "saturate(1.5)");
+    while (rows > BLUR_ROWS) {
+      rows /= 2;
+      drawn = draw(rows, drawn);
+    }
+    while (rows < BACKDROP_ROWS) {
+      rows *= 2;
+      drawn = draw(rows, drawn);
+    }
+    const ctx = drawn.getContext("2d");
+    const grey = Math.round(255 * BACKDROP_BRIGHTNESS);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = `rgb(${grey} ${grey} ${grey})`;
+    ctx.fillRect(0, 0, drawn.width, drawn.height);
+    return drawn;
+  } catch {
+    return null;
+  }
 }
 
-/* A layer's picture has loaded: if it is still the one wanted, it goes on top and fades in. The other fades out after it (style.css). */
-function reveal(layer) {
-  if (!state || layer.getAttribute("src") !== wanted || layer.classList.contains("on")) return;
-  const other = backdrops.find((l) => l !== layer);
-  dialog.insertBefore(layer, track);
-  layer.classList.add("on");
-  other.classList.remove("on");
+/*
+ * On the phone, fade the background to slide `i`'s colours, drawn from the
+ * first file the slide has, its thumbnail or its large file: blurred this
+ * far, either looks the same, so a later file changes nothing. The shown
+ * colours stay until the picture is drawn. The desktop shows no background:
+ * crossing to the phone draws it.
+ */
+function backdrop(i) {
+  const mine = state;
+  const src = mine.srcs[i];
+  if (!src || !PHONE.matches || mine.wanted === i) return;
+  mine.wanted = i;
+  mine.blurs[i] ??= blur(src);
+  const drawn = mine.blurs[i];
+  drawn.then((picture) => {
+    if (state !== mine) return;
+    if (!picture) {
+      /* A later file may draw where this one failed: now, if the slide has one already. */
+      if (mine.blurs[i] === drawn) mine.blurs[i] = undefined;
+      if (mine.wanted !== i) return;
+      mine.wanted = null;
+      if (mine.index === i && mine.srcs[i] !== src) backdrop(i);
+      return;
+    }
+    if (mine.wanted === i) reveal(picture);
+  });
+}
+
+/*
+ * Lay a copy of `picture` over the background, where it fades in (style.css);
+ * then the layers under it go. A layer that comes while another still fades
+ * in lies over it, and only the layer under both goes at once.
+ */
+function reveal(picture) {
+  const layer = h("canvas", { class: "viewer-backdrop", width: picture.width, height: picture.height });
+  layer.getContext("2d")?.drawImage(picture, 0, 0);
+  for (const old of [...backdrops.children].slice(0, -1)) old.remove();
+  backdrops.append(layer);
+  afterAnimation(layer, () => {
+    if (layer.isConnected) while (layer.previousElementSibling) layer.previousElementSibling.remove();
+  });
 }
 
 function scrollTo(i, smooth) {
@@ -147,7 +233,7 @@ function go(i, { scroll = true, smooth = false } = {}) {
     if (img && !img.getAttribute("src") && state.items[j].thumb) img.src = state.items[j].thumb;
   }
   credit.replaceChildren(state.credits[index]);
-  backdrop(state.srcs[index]);
+  backdrop(index);
   aiming = scroll && smooth ? index : null;
   if (scroll) scrollTo(index, smooth);
 }
@@ -171,9 +257,8 @@ function build() {
   status = h("span", { class: "viewer-status visually-hidden", "aria-live": "polite" });
   controls = h("div", { class: "viewer-controls" }, prev, count, next);
   const dock = h("div", { class: "viewer-dock" }, credit, controls, status);
-  backdrops = [0, 1].map(() => h("img", { class: "viewer-backdrop", alt: "", "aria-hidden": "true" }));
-  for (const layer of backdrops) layer.addEventListener("load", () => reveal(layer));
-  dialog = h("dialog", { class: "viewer", "aria-label": "Images" }, ...backdrops, track, dock, closeButton);
+  backdrops = h("div", { class: "viewer-backdrops", "aria-hidden": "true" });
+  dialog = h("dialog", { class: "viewer", "aria-label": "Images" }, backdrops, track, dock, closeButton);
   document.body.append(dialog);
   const node = dialog;
   surface = modal({
@@ -195,13 +280,19 @@ function build() {
   });
 
   closeButton.addEventListener("click", close);
-  /* The next step starts from state.index, which is already the target of a scroll still on its way. */
-  prev.addEventListener("click", () => go(state.index - 1, { smooth: true }));
-  next.addEventListener("click", () => go(state.index + 1, { smooth: true }));
+  /*
+   * An arrow or arrow key cuts to the next image on the desktop: across a
+   * large screen a scroll takes long and only distracts. On the phone, where
+   * the images swipe, it scrolls as a swipe would. The next step starts from
+   * state.index, which is already the target of a scroll still on its way.
+   */
+  const step = (by) => go(state.index + by, { smooth: PHONE.matches });
+  prev.addEventListener("click", () => step(-1));
+  next.addEventListener("click", () => step(1));
   dialog.addEventListener("keydown", (event) => {
     if (!state || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
     event.preventDefault();
-    go(state.index + (event.key === "ArrowLeft" ? -1 : 1), { smooth: true });
+    step(event.key === "ArrowLeft" ? -1 : 1);
   });
   /* A swipe moves the track; the slide that starts nearest its left edge becomes current, whatever the gap between slides. */
   track.addEventListener(
@@ -227,9 +318,11 @@ function build() {
   for (const type of ["scrollend", "pointerdown", "touchstart", "wheel"]) {
     track.addEventListener(type, () => (aiming = null), { passive: true });
   }
-  /* The layouts size the slides alike, but the viewport changed: centre the current one again. */
+  /* The layouts size the slides alike, but the viewport changed: centre the current one again. The phone shows its background. */
   PHONE.addEventListener("change", () => {
-    if (state) scrollTo(state.index, false);
+    if (!state) return;
+    scrollTo(state.index, false);
+    backdrop(state.index);
   });
 }
 
@@ -262,11 +355,7 @@ export function openViewer(items, index, { onClose, returnFocus } = {}) {
     const figure = h("figure", { class: "viewer-slide" }, stage);
     return { figure, img };
   });
-  for (const layer of backdrops) {
-    layer.classList.remove("on");
-    layer.removeAttribute("src");
-  }
-  wanted = null;
+  backdrops.replaceChildren();
   aiming = null;
   controls.hidden = items.length < 2;
   track.replaceChildren(...slides.map((s) => s.figure));
@@ -275,6 +364,8 @@ export function openViewer(items, index, { onClose, returnFocus } = {}) {
     slides,
     srcs: [],
     credits: [],
+    blurs: [],
+    wanted: null,
     index: 0,
     loaded: new Set(),
     onClose,
