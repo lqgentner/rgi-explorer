@@ -691,6 +691,57 @@ test("rotateBy turns from the current bearing, faceNorth resets, level flattens"
   assert.equal(map.calls.at(-1), 'easeTo {"bearing":0,"pitch":0}');
 });
 
+test("the camera buttons move about the middle the panels leave, which keeps the location", async () => {
+  const { rgiMap, map } = await build();
+  /* 1024 x 768 px; a card covers the left 432 px, so the free middle is (716, 384). */
+  map.screen = { origin: [7, 46], scale: 100 };
+  rgiMap.setCover(() => ({ top: 24, right: 24, bottom: 24, left: 432 }));
+  const around = { lng: 14.16, lat: 49.84 };
+  const eases = [];
+  const easeTo = map.easeTo.bind(map);
+  map.easeTo = (options, eventData) => {
+    eases.push([options, eventData]);
+    easeTo(options, eventData);
+  };
+  const zooms = [];
+  map.zoomTo = (...args) => zooms.push(args);
+  rgiMap.rotateBy(45);
+  rgiMap.level();
+  rgiMap.faceNorth();
+  rgiMap.setTerrain(true);
+  rgiMap.setTerrain(false);
+  rgiMap.zoomIn();
+  rgiMap.zoomOut();
+  rgiMap.level({ afterTilt: true });
+  const keeps = { keepsLocation: true };
+  assert.deepEqual(eases, [
+    [{ bearing: 45, around }, keeps],
+    [{ pitch: 0, around }, keeps],
+    [{ bearing: 0, pitch: 0, around }, keeps],
+    [{ pitch: 60, around }, keeps],
+    [{ pitch: 0, bearing: 0, around }, keeps],
+    /* Levelling after a tilt by hand turns back about the canvas's middle, as the tilt did. */
+    [{ pitch: 0 }, undefined],
+  ]);
+  const zoom = map.getZoom();
+  assert.deepEqual(zooms, [
+    [zoom + 1, { around }, keeps],
+    [zoom - 1, { around }, keeps],
+  ]);
+});
+
+test("with no panel, or a free middle off the globe, the camera buttons move about the canvas's middle", async () => {
+  const { rgiMap, map } = await build();
+  rgiMap.setCover(() => 24);
+  rgiMap.rotateBy(45);
+  assert.equal(map.calls.at(-1), 'easeTo {"bearing":45}');
+  rgiMap.setCover(() => ({ left: 432 }));
+  /* Space beside the zoomed-out globe: unproject finds a place on its edge, which projects elsewhere. */
+  map.project = () => ({ x: 0, y: 0 });
+  rgiMap.rotateBy(45);
+  assert.equal(map.calls.at(-1), 'easeTo {"bearing":90}');
+});
+
 test("onCamera follows every move; onTilt hears only the reader's tilts", async () => {
   const { rgiMap, map } = await build();
   const camera = [];
@@ -881,7 +932,7 @@ test("jumpTo, zoomIn and zoomOut move the map", async () => {
   rgiMap.zoomIn();
   rgiMap.zoomOut();
   rgiMap.zoomOut();
-  assert.deepEqual(map.calls.slice(-4), ["jumpTo 8,46.5 z12", "zoomIn", "zoomOut", "zoomOut"]);
+  assert.deepEqual(map.calls.slice(-4), ["jumpTo 8,46.5 z12", "zoomTo z13", "zoomTo z12", "zoomTo z11"]);
 });
 
 test("glacierAt returns the properties of the first glacier under the point", async () => {

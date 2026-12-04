@@ -468,7 +468,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
       return;
     }
     if (state.terrain) threeD(false, false);
-    if (pitch > 0) rgiMap.level();
+    if (pitch > 0) rgiMap.level({ afterTilt: true });
   });
   status = mountStatus(el("status"), rgiMap, catalog, () => state, { onPrivacy: openPrivacy });
 
@@ -574,6 +574,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
       left: (shown || shownComplex ? CARD_WIDTH + sidebarScrollbar() : 0) + GAP,
     };
   };
+  rgiMap.setCover(padding);
   const fitTo = (bbox) => rgiMap.fitBbox(bbox, padding());
   /* MapLibre draws the dot and moves the camera; the page says only why there is no position. */
   const { locate } = controls;

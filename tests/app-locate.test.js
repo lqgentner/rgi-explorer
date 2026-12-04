@@ -143,18 +143,48 @@ test("the button has no dot until a press, breathes until the fix, then is blue 
   assert.equal(state()[0], "off", "so does a move the page makes, such as fitting a glacier");
 });
 
-test("the zoom buttons zoom about the middle, so they mark their moves as keeping the location", () => {
+test("the zoom buttons zoom about the free middle, here the canvas's, so they mark their moves as keeping the location", () => {
   const calls = [];
-  const { zoomIn, zoomOut } = page.map;
-  page.map.zoomIn = (...args) => calls.push(["in", ...args]);
-  page.map.zoomOut = (...args) => calls.push(["out", ...args]);
+  const { zoomTo } = page.map;
+  const zoom = page.map.getZoom();
+  page.map.zoomTo = (...args) => calls.push(args);
   click($(".zoom-control button[aria-label='Zoom in']"));
   click($(".zoom-control button[aria-label='Zoom out']"));
   assert.deepEqual(calls, [
-    ["in", {}, { keepsLocation: true }],
-    ["out", {}, { keepsLocation: true }],
+    [zoom + 1, {}, { keepsLocation: true }],
+    [zoom - 1, {}, { keepsLocation: true }],
   ]);
-  Object.assign(page.map, { zoomIn, zoomOut });
+  Object.assign(page.map, { zoomTo });
+});
+
+/** Run `act` while recording the map's eases and zooms, as [options, eventData]. */
+function recordMoves(act) {
+  const moves = [];
+  const { easeTo, zoomTo } = page.map;
+  page.map.easeTo = (options, eventData) => moves.push([options, eventData]);
+  page.map.zoomTo = (_zoom, options, eventData) => moves.push([options, eventData]);
+  try {
+    act();
+  } finally {
+    Object.assign(page.map, { easeTo, zoomTo });
+  }
+  return moves;
+}
+
+test("while the location shows, the camera buttons turn and zoom about the reader's place", () => {
+  click(button());
+  geolocate().find(8.5, 46.5);
+  const moves = recordMoves(() => {
+    click($('button[aria-label="Rotate left"]'));
+    click($(".zoom-control button[aria-label='Zoom in']"));
+  });
+  const keeps = { keepsLocation: true };
+  assert.deepEqual(moves, [
+    [{ bearing: 45, around: [8.5, 46.5] }, keeps],
+    [{ around: [8.5, 46.5] }, keeps],
+  ]);
+  assert.equal(button().dataset.state, "on");
+  page.map.fire("movestart", { originalEvent: new window.MouseEvent("mousedown") });
 });
 
 test("a wait that hears nothing, as when Firefox's prompt is dismissed, ends on its own", (t) => {
@@ -199,6 +229,13 @@ test("on the phone the same button stays in the column and still locates, clear 
   click(button());
   assert.equal(geolocate().triggers, before + 1);
   assert.ok(geolocate().options.fitBoundsOptions.padding.top > 24, "the phone's fit keeps below the search bar");
+});
+
+test("on the phone the camera buttons move about the middle the search bar and the sheet leave", () => {
+  const [[options]] = recordMoves(() => click($(".zoom-control button[aria-label='Zoom in']")));
+  const { top, bottom } = geolocate().options.fitBoundsOptions.padding;
+  assert.notEqual(top, bottom);
+  assert.deepEqual(options.around, page.map.unproject([512, (768 + top - bottom) / 2]));
 });
 
 test("a press before MapLibre has set the control up does nothing and says nothing", () => {

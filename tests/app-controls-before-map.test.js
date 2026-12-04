@@ -101,7 +101,7 @@ test("a choice made after the map's style was built reaches the map once it is w
 
 test("once wired, the controls move the map", () => {
   click($('#controls button[aria-label="Zoom in"]'));
-  assert.ok(page.map.calls.includes("zoomIn"));
+  assert.ok(page.map.calls.some((call) => call.startsWith("zoomTo")));
   click($('.layer-toggle[data-name="intersects"]'));
   assert.equal(visibility("intersects"), "none");
   click($(".help-btn"));
