@@ -48,6 +48,11 @@ export const FOOTER_FETCH = 1 << 16;
 export const GLACIERS_FOOTER_FETCH = 1 << 19;
 /** How long a third-party request may take before the page falls back. */
 export const TIMEOUT_MS = 4000;
+/*
+ * Photon's public server can take 5 to 10 s under load. Each new keystroke
+ * cancels the request that is still out, so a longer wait costs nothing.
+ */
+export const PHOTON_TIMEOUT_MS = 10000;
 export const DEFAULT_VIEW = { zoom: 2, lat: 30, lon: 10 };
 /*
  * A picked glacier or complex moves the map only when less than this share of

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { searchPlaces } from "../js/photon.js";
-import { buildGlacierIndex, parseIds, rankHits, searchGlaciers, searchRegions } from "../js/search.js";
+import { buildGlacierIndex, parseIds, rankHits, searchCoords, searchGlaciers, searchRegions } from "../js/search.js";
 
 const CID = (code, n) => `RGI2000-v7.0-C-${code}-${String(n).padStart(5, "0")}`;
 const ID = (code, n) => `RGI2000-v7.0-G-${code}-${String(n).padStart(5, "0")}`;
@@ -198,6 +198,35 @@ test("Photon results map to place hits with decaying scores", async () => {
       { kind: "place", title: "Binntal", subtitle: "Nature reserve", score: 560, center: [8.2, 46.4] },
     ],
   );
+});
+
+test("a place with an extent carries it as a bbox, across the antimeridian too", async () => {
+  const features = [
+    { properties: { name: "Alps", extent: [5.05, 48.41, 16.61, 43.41] }, geometry: { coordinates: [10, 46] } },
+    { properties: { name: "Chukotka", extent: [172, 71, -170, 62] }, geometry: { coordinates: [175, 66] } },
+    { properties: { name: "Peak", extent: null }, geometry: { coordinates: [7, 46] } },
+    { properties: { name: "Broken", extent: [1, 2] }, geometry: { coordinates: [1, 2] } },
+  ];
+  const fetch = async () => ({ ok: true, json: async () => ({ features }) });
+  const hits = await searchPlaces("x", { lat: 0, lon: 0, zoom: 2 }, { fetch });
+  assert.deepEqual(
+    hits.map((hit) => hit.bbox ?? null),
+    [{ xmin: 5.05, ymin: 43.41, xmax: 16.61, ymax: 48.41 }, { xmin: 172, ymin: 62, xmax: 190, ymax: 71 }, null, null],
+  );
+});
+
+test("coordinates give one hit, titled as the card writes them, at [lon, lat]", () => {
+  assert.deepEqual(searchCoords(`52°48'00.0"S 73°06'00.0"W`), [
+    { kind: "coord", title: "52.8000° S, 73.1000° W", subtitle: "Coordinates", score: 1000, center: [-73.1, -52.8] },
+  ]);
+  assert.deepEqual(searchCoords("Aletsch"), []);
+  assert.deepEqual(searchCoords("11-02596"), []);
+});
+
+test("Photon may take 10 s, longer than the page's other third-party requests", async () => {
+  const { PHOTON_TIMEOUT_MS, TIMEOUT_MS } = await import("../js/config.js");
+  assert.equal(PHOTON_TIMEOUT_MS, 10000);
+  assert.ok(PHOTON_TIMEOUT_MS > TIMEOUT_MS);
 });
 
 test("a Photon error status gives no places", async () => {

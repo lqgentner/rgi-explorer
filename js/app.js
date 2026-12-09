@@ -13,6 +13,7 @@ import { mountLayers, mountLocate, mountTerrain, mountZoom, showLocateState } fr
 import { createMap, fetchLiberty, IMAGERY_BACKGROUND } from "./map.js";
 import { findRow, openParquet, readColumns, readRow, rowGroupOf, SEARCH_COLUMNS } from "./parquet.js";
 import { findPhotos } from "./photo.js";
+import { mountPlacePin } from "./placepin.js";
 import { openPrivacy } from "./privacy.js";
 import { buildGlacierIndex } from "./search.js";
 import { mountSearch } from "./searchbox.js";
@@ -576,6 +577,12 @@ function wire(catalog, rgiMap, regionsRead, controls) {
   };
   rgiMap.setCover(padding);
   const fitTo = (bbox) => rgiMap.fitBbox(bbox, padding());
+  /* The pin on a place or coordinates picked in the search, until the next pick, an open panel or an emptied search. */
+  const placePin = mountPlacePin(map, {
+    async onCopy(text, button) {
+      if (await copyText(text)) announce("Copied", button);
+    },
+  });
   /* MapLibre draws the dot and moves the camera; the page says only why there is no position. */
   const { locate } = controls;
   late.onLocate = () => {
@@ -782,6 +789,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
       card.close();
     }
     useData.close();
+    placePin.clear();
     shownComplex = complexId;
     state.glacier = null;
     state.complex = complexId;
@@ -833,6 +841,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     state.glacier = glacier.rgiId;
     save();
     rgiMap.pin(null);
+    placePin.clear();
     rgiMap.select(glacier.rgiId);
     glaciers.factsOf(glacier).then(
       (facts) => {
@@ -852,6 +861,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
 
   map.on("click", (event) => {
     welcome.dismiss();
+    placePin.closeCard();
     const props = rgiMap.glacierAt(event.point);
     if (props?.rgi_id) openGlacier({ rgiId: props.rgi_id, props }, IF_NEEDED);
     else if (shown) closeGlacier();
@@ -860,16 +870,21 @@ function wire(catalog, rgiMap, regionsRead, controls) {
 
   const search = mountSearch(el("search"), {
     onPick(hit) {
+      placePin.clear();
       if (hit.kind === "glacier") {
         openGlacier({ rgiId: hit.rgiId, row: hit.row }, IF_NEEDED, { level: "middle" });
       } else if (hit.kind === "complex") {
         openComplex(hit.complexId, IF_NEEDED, { level: "middle" });
       } else if (hit.kind === "region" && isBbox(hit.bbox)) {
         fitTo(hit.bbox);
-      } else if (hit.kind === "place") {
-        rgiMap.jumpTo({ center: hit.center, zoom: PLACE_ZOOM });
+      } else if (hit.kind === "place" || hit.kind === "coord") {
+        /* A place with an extent shows whole; a point, or coordinates, at PLACE_ZOOM. */
+        if (isBbox(hit.bbox)) rgiMap.fitBbox(hit.bbox, padding(), { maxZoom: FIT_MAX_ZOOM });
+        else rgiMap.jumpTo({ center: hit.center, zoom: PLACE_ZOOM });
+        placePin.show({ lonLat: hit.center, name: hit.kind === "place" ? hit.title : null });
       }
     },
+    onClear: () => placePin.clear(),
     loadGlacierIndex: () => glaciers.index(),
     regions,
     view() {

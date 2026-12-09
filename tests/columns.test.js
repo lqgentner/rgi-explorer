@@ -8,17 +8,8 @@ import { fixtureCatalog } from "./helpers/served.js";
 
 await loadPage();
 const { loadCatalog } = await load("js/catalog.js");
-const {
-  ATTRIBUTE_COLUMNS,
-  DISPLAY,
-  GROUP_TITLES,
-  complexRows,
-  formatArea,
-  formatCoord,
-  formatDate,
-  formatInt,
-  overviewRows,
-} = await load("js/columns.js");
+const { ATTRIBUTE_COLUMNS, DISPLAY, GROUP_TITLES, complexRows, formatArea, formatDate, formatInt, overviewRows } =
+  await load("js/columns.js");
 
 const catalog = await fixtureCatalog(loadCatalog);
 const columns = catalog.columns;
@@ -153,14 +144,12 @@ test("a value that rounds to zero shows no minus sign, a negative one keeps it",
   assert.equal(formatArea(-0.001), "0.00");
 });
 
-test("dates, integers and coordinates format", () => {
+test("dates and integers format", () => {
   const day = "2003-08-13";
   assert.equal(formatDate(new Date(Date.UTC(2003, 7, 13))), day);
   assert.equal(formatDate("2003-08-13T00:00:00Z"), day);
   assert.equal(formatDate(Date.UTC(2003, 7, 13)), day);
   assert.equal(formatInt(1234567), "1,234,567");
-  assert.equal(formatCoord(46.480362, 7.972367), "46.4804° N, 7.9724° E");
-  assert.equal(formatCoord(-12.5, -70.25), "12.5000° S, 70.2500° W");
 });
 
 test("location shows codes with names and the points", () => {

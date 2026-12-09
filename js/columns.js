@@ -4,6 +4,7 @@
  * come from the catalog's table:columns, never from here.
  */
 
+import { formatCoord } from "./coords.js";
 import { CARD_COLUMNS } from "./parquet.js";
 
 export const GROUP_TITLES = {
@@ -129,12 +130,6 @@ export function formatArea(value) {
 }
 
 export const formatDegrees = (value) => `${TENTH.format(value)}°`;
-
-/** "46.4804° N, 7.9724° E". */
-export function formatCoord(lat, lon) {
-  const part = (v, pos, neg) => `${Math.abs(v).toFixed(4)}° ${v < 0 ? neg : pos}`;
-  return `${part(lat, "N", "S")}, ${part(lon, "E", "W")}`;
-}
 
 function formatValue(entry, props) {
   const value = props[entry.column];
