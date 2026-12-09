@@ -38,7 +38,7 @@ export class FakeMap {
     }
     created.push(this);
     this.options = options;
-    /* MapLibre's markers, in the order made. The page makes only the heading cone. */
+    /* MapLibre's markers, in the order made: the heading cone and the place pin. */
     this.markers = [];
     this.rendered = [];
     this.sources = new Map(Object.entries(options.style?.sources ?? {}).map(([id, spec]) => [id, this.#source(spec)]));
@@ -385,6 +385,12 @@ export class FakeMap {
    * The canvas, 1024 x 768 CSS px as getBounds() has it, with the size
    * MapLibre writes into its style; `toDataURL` names the view it would show.
    */
+  /* The element the page gave the map, an id or a node, as MapLibre keeps it. */
+  getContainer() {
+    const { container } = this.options;
+    return typeof container === "string" ? document.getElementById(container) : container;
+  }
+
   getCanvas() {
     return {
       clientWidth: 1024,

@@ -45,8 +45,10 @@ function setup({ fetch = photonOk(), loadGlacierIndex = async () => index } = {}
   document.body.append(root);
   const picks = [];
   const loads = [];
+  const clears = [];
   const api = mountSearch(root, {
     onPick: (hit) => picks.push(hit),
+    onClear: () => clears.push(1),
     loadGlacierIndex: () => {
       loads.push(1);
       return loadGlacierIndex();
@@ -61,7 +63,7 @@ function setup({ fetch = photonOk(), loadGlacierIndex = async () => index } = {}
   };
   const key = (name) => input.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true }));
   const rows = () => [...root.querySelectorAll('[role="option"]')];
-  return { root, input, picks, loads, type, key, rows, api };
+  return { root, input, picks, loads, clears, type, key, rows, api };
 }
 const window = document.defaultView;
 
@@ -210,6 +212,64 @@ test("a slow older Photon response never replaces newer results", async () => {
     rows().map((r) => r.querySelector(".title").textContent),
     ["Zermatt"],
   );
+});
+
+test("while Photon is out a line at the search's foot says so, and the list holds only the hits", async () => {
+  const pending = [];
+  const fetch = () => new Promise((resolve) => pending.push(resolve));
+  const { root, type, rows } = setup({ fetch });
+  const list = root.querySelector("ul");
+  const line = root.querySelector(".search-status");
+  const onlyRows = () => [...list.childNodes].every((node) => node.nodeName === "LI" && node.role === "option");
+  assert.ok(line.querySelector("use").getAttribute("href").endsWith("#loader-circle"));
+  assert.equal(line.textContent, "Searching places…");
+  assert.equal(line.getAttribute("aria-hidden"), "true");
+  assert.equal(list.nextElementSibling, line, "it follows the list, outside it");
+  type("aletsch");
+  await flush();
+  assert.equal(line.hasAttribute("hidden"), true, "no line before the request goes out");
+  mock.timers.tick(250);
+  await flush();
+  assert.equal(line.hasAttribute("hidden"), false);
+  assert.equal(list.getAttribute("aria-busy"), "true");
+  assert.ok(onlyRows());
+  assert.deepEqual(
+    rows().map((r) => r.querySelector(".title").textContent),
+    ["Aletsch"],
+  );
+
+  type("zzzz");
+  mock.timers.tick(250);
+  await flush();
+  assert.equal(line.hasAttribute("hidden"), false);
+  assert.equal(list.hidden, true, "no hits yet: no list, only the line");
+  pending.at(-1)({ ok: true, json: async () => ({ features: [feature("Zzzz Peak")] }) });
+  await flush();
+  assert.equal(line.hasAttribute("hidden"), true);
+  assert.equal(list.hasAttribute("aria-busy"), false);
+  assert.ok(onlyRows());
+  assert.deepEqual(
+    rows().map((r) => r.querySelector(".title").textContent),
+    ["Zzzz Peak"],
+  );
+
+  type("zzzzz");
+  mock.timers.tick(250);
+  await flush();
+  type("");
+  assert.equal(line.hasAttribute("hidden"), true, "an emptied search stops it");
+});
+
+test("a Photon request that fails takes the line away", async () => {
+  const fetch = async () => {
+    throw new DOMException("timed out", "TimeoutError");
+  };
+  const { root, type } = setup({ fetch });
+  type("zzzz");
+  mock.timers.tick(250);
+  await flush();
+  assert.equal(root.querySelector(".search-status").hasAttribute("hidden"), true);
+  assert.equal(root.querySelector("ul").hidden, true);
 });
 
 test("arrow keys move the active row and Enter picks it", async () => {
@@ -381,5 +441,100 @@ test("setText names the open panel and closes the list, unless someone is typing
   input.focus();
   api.setText("Morteratsch");
   assert.equal(input.value, "Grosser Aletsch Gletscher", "a focused input is the user's");
+  input.blur();
+});
+
+test("coordinates give one hit, never asked of Photon, and a pick names them", async () => {
+  const asked = [];
+  const { input, type, key, rows, picks } = setup({
+    fetch: async (url) => {
+      asked.push(String(url));
+      return photonOk("Somewhere")();
+    },
+  });
+  type(`52°48'00.0"S 73°06'00.0"W`);
+  mock.timers.tick(1000);
+  await flush();
+  assert.deepEqual(
+    rows().map((r) => [r.querySelector(".title").textContent, r.querySelector(".subtitle").textContent]),
+    [["52.8000° S, 73.1000° W", "Coordinates"]],
+  );
+  assert.ok(rows()[0].querySelector("use").getAttribute("href").endsWith("#locate-fixed"));
+  assert.deepEqual(asked, [], "Photon never hears coordinates");
+  key("Enter");
+  assert.equal(picks[0].kind, "coord");
+  assert.deepEqual(picks[0].center, [-73.1, -52.8]);
+  assert.equal(input.value, "52.8000° S, 73.1000° W");
+});
+
+test("coordinates stay the only hit once the glacier index arrives", async () => {
+  let resolve;
+  const { type, rows } = setup({ loadGlacierIndex: () => new Promise((done) => (resolve = done)) });
+  type("46.5, 8");
+  resolve(index);
+  await flush();
+  assert.deepEqual(
+    rows().map((r) => r.querySelector(".title").textContent),
+    ["46.5000° N, 8.0000° E"],
+  );
+});
+
+test("emptying the input, by typing or by the clear button, is heard; other changes are not", async () => {
+  const { root, input, type, key, clears, api } = setup();
+  type("alet");
+  type("a");
+  assert.equal(clears.length, 0);
+  type("");
+  assert.equal(clears.length, 1);
+  type("alet");
+  root.querySelector(".search-clear").click();
+  assert.equal(clears.length, 2);
+  type("alet");
+  key("Escape");
+  assert.equal(clears.length, 3, "Escape with no panel open empties the input");
+  api.setText("Aletsch");
+  input.focus();
+  type("x");
+  key("Escape");
+  assert.equal(input.value, "Aletsch");
+  assert.equal(clears.length, 3, "Escape back to the panel's name is no clear");
+  input.blur();
+  api.clear();
+  assert.equal(clears.length, 3, "the page's own clear is not the reader's");
+});
+
+test("/ focuses the search with its text selected, except in a text field or with a modifier", () => {
+  const { input } = setup();
+  input.value = "Aletsch";
+  const other = document.createElement("textarea");
+  document.body.append(other);
+  const press = (target, init = {}) => {
+    const event = new window.KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  other.focus();
+  assert.equal(press(other).defaultPrevented, false, "a text field keeps its slash");
+  assert.equal(document.activeElement, other);
+  other.blur();
+
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  document.body.append(box);
+  box.focus();
+  assert.equal(press(box).defaultPrevented, true, "a checkbox takes no typing");
+  assert.equal(document.activeElement, input);
+  input.blur();
+  box.remove();
+
+  assert.equal(press(document.body, { ctrlKey: true }).defaultPrevented, false);
+  assert.notEqual(document.activeElement, input);
+
+  const event = press(document.body);
+  assert.equal(event.defaultPrevented, true, "the slash is not typed");
+  assert.equal(document.activeElement, input);
+  assert.equal([input.selectionStart, input.selectionEnd].join(), "0,7");
+  assert.equal(input.getAttribute("aria-keyshortcuts"), "/");
   input.blur();
 });

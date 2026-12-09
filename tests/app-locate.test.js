@@ -64,8 +64,9 @@ test("the press asks for the compass once, and the cone waits hidden for a headi
   assert.equal(compassAsks, 1, "the first press that locates asks");
   click(button());
   assert.equal(compassAsks, 1, "a later press does not ask again");
-  const [cone] = page.map.markers;
-  assert.equal(page.map.markers.length, 1);
+  const cones = page.map.markers.filter((marker) => marker.element.className === "location-heading");
+  assert.equal(cones.length, 1);
+  const [cone] = cones;
   assert.equal(cone.element.className, "location-heading");
   assert.equal(cone.options.rotationAlignment, "map", "the cone keeps its bearing as the map turns");
   assert.equal(cone.options.pitchAlignment, "map", "and lies flat on a tilted map");
@@ -81,7 +82,7 @@ test("the press asks for the compass once, and the cone waits hidden for a headi
 });
 
 test("a compass that loses north hides the cone until it finds north again", async () => {
-  const [cone] = page.map.markers;
+  const cone = page.map.markers.find((marker) => marker.element.className === "location-heading");
   window.dispatchEvent(Object.assign(new window.Event("deviceorientation"), { webkitCompassHeading: -1 }));
   await waitFor(() => cone.element.hidden);
   window.dispatchEvent(Object.assign(new window.Event("deviceorientation"), { webkitCompassHeading: 90 }));
@@ -90,7 +91,7 @@ test("a compass that loses north hides the cone until it finds north again", asy
 });
 
 test("a fix that fails takes the cone away and stops the compass; the next press starts it again", async () => {
-  const [cone] = page.map.markers;
+  const cone = page.map.markers.find((marker) => marker.element.className === "location-heading");
   geolocate().fail(3);
   assert.equal(cone.map, null);
   assert.equal(cone.element.hidden, true);
@@ -107,7 +108,7 @@ test("a fix that fails takes the cone away and stops the compass; the next press
 });
 
 test("a compass allowed only after its fix failed does not start", async () => {
-  const [cone] = page.map.markers;
+  const cone = page.map.markers.find((marker) => marker.element.className === "location-heading");
   const ask = globalThis.DeviceOrientationEvent.requestPermission;
   let allow;
   globalThis.DeviceOrientationEvent.requestPermission = () => new Promise((resolve) => (allow = resolve));
@@ -205,7 +206,7 @@ test("a refusal and a position not found each show a notice at the button", () =
 });
 
 test("after a refusal MapLibre draws no dot, so a later fix shows no cone and the button does not claim it", () => {
-  const [cone] = page.map.markers;
+  const cone = page.map.markers.find((marker) => marker.element.className === "location-heading");
   click(button());
   geolocate().find(9, 47);
   assert.equal(cone.map, null);

@@ -1,10 +1,12 @@
 /*
  * Search over glacier names and IDs, and over region names. Every function
  * returns hits of one shape: { kind, title, subtitle, score, rgiId?, row?, complexId?, bbox?, center? }.
+ * A query that names coordinates finds only them.
  */
 
 import uFuzzy from "@leeoniya/ufuzzy";
 
+import { formatCoord, parseCoords } from "./coords.js";
 import { regionOfId } from "./state.js";
 
 /* The product letter picks a glacier (G) or a complex (C); a bare ID may be either. */
@@ -16,7 +18,7 @@ export const MIN_QUERY = 2;
 const RANK_LIMIT = 1e4;
 
 /* A glacier name with a word that starts with the query ranks above places and below regions. */
-export const SCORE = { id: 1000, equal: 900, prefix: 700, region: 650, word: 620, place: 600, fuzzy: 500 };
+export const SCORE = { coord: 1000, id: 1000, equal: 900, prefix: 700, region: 650, word: 620, place: 600, fuzzy: 500 };
 
 const WORD_BREAK = /[\s\-'’]/;
 
@@ -137,6 +139,21 @@ export function searchGlaciers(index, q, limit = 8) {
 
   scored.sort((a, b) => b[1] - a[1]);
   return scored.slice(0, limit).map(([i, score]) => glacierHit(index, rows[i], score));
+}
+
+/** The hit for a query that names coordinates, alone, or none. */
+export function searchCoords(q) {
+  const place = parseCoords(q);
+  if (!place) return [];
+  return [
+    {
+      kind: "coord",
+      title: formatCoord(place.lat, place.lon),
+      subtitle: "Coordinates",
+      score: SCORE.coord,
+      center: [place.lon, place.lat],
+    },
+  ];
 }
 
 /** Region hits for a name that starts with the query or a query equal to the region code. */

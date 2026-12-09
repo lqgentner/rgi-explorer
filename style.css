@@ -313,7 +313,7 @@ kbd {
 
 /* Only a real hover: a tap leaves a sticky :hover behind on touch screens. */
 @media (hover: hover) {
-  #search li:hover {
+  #search li[role="option"]:hover {
     background: var(--accent-tint);
   }
 }
@@ -983,6 +983,126 @@ img.picture-ghost {
     linear-gradient(#000 calc(50% + 9px * sin(20deg)), transparent 0);
   mask-composite: intersect;
   pointer-events: none;
+}
+
+/*
+ * The pin on a place or coordinates picked in the search, from
+ * js/placepin.js: a blue drop with a white dot, its tip on the place. Its card
+ * opens above it, with an arrow down to it, and moves with the map.
+ */
+.place-pin {
+  z-index: 2;
+}
+
+.place-pin-button {
+  display: block;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.place-pin-button svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 40%));
+}
+
+.place-pin-button path {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.place-pin-button circle {
+  fill: #fff;
+}
+
+.place-pin-button[aria-expanded="true"] path {
+  fill: var(--accent-strong);
+}
+
+/* js/placepin.js sets its left, and the arrow's --arrow-x, in whole pixels. */
+.place-pin-card {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 6px 6px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: auto;
+}
+
+/* Where the map has no room above the pin, the card opens below it. */
+.place-pin-card[data-side="below"] {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+/*
+ * The arrow down to the pin. Like the search bar the card has no border, only
+ * its shadow, so the arrow is a plain square turned on its corner.
+ */
+.place-pin-card::after {
+  position: absolute;
+  bottom: -4px;
+  left: calc(var(--arrow-x, 50%) - 4px);
+  width: 8px;
+  height: 8px;
+  background: var(--surface);
+  content: "";
+  transform: rotate(45deg);
+}
+
+.place-pin-card[data-side="below"]::after {
+  top: -4px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+
+.place-pin-name {
+  margin: 0 4px 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.place-pin-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.place-pin-copy .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .place-pin-copy:hover {
+    background: var(--surface-2);
+  }
 }
 
 .zoom-control {
@@ -2024,6 +2144,51 @@ body:has(#search.fullscreen) .welcome {
 /* Its arrow lies where the search icon did. */
 .search-back {
   left: 10px;
+}
+
+/*
+ * The line that says Photon's places are on their way, at the foot of the
+ * search: 28px high, small and muted. Its spinner centres in the column of the
+ * rows' icons, and its text starts where their titles do.
+ */
+.search-status {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  height: 28px;
+  padding: 0 16px 6px 19px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.search-status .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  animation: spin 1s linear infinite;
+}
+
+/* Under the hits it takes the list's bottom padding; alone under the bar, its dividing line. */
+#search ul:not([hidden]) + .search-status {
+  margin-top: -8px;
+}
+
+#search ul[hidden] + .search-status {
+  padding-top: 6px;
+  height: 34px;
+  border-top: 1px solid var(--line);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-status .icon {
+    animation: none;
+  }
 }
 
 /* The back and clear buttons show only in the phone's full screen search. */
@@ -3174,7 +3339,14 @@ dialog.usedata {
     display: none;
   }
 
+  /* Full screen, the line sits right under the bar, above the hits that fill the rest. */
+  #search.fullscreen .search-status {
+    margin: 8px -12px 0;
+    border-top: 0;
+  }
+
   #search.fullscreen ul {
+    order: 1;
     flex: 1;
     min-height: 0;
     max-height: none;

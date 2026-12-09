@@ -5,27 +5,43 @@
  */
 
 import { searchPlaces } from "./photon.js";
-import { MIN_QUERY, rankHits, searchGlaciers, searchRegions } from "./search.js";
+import { MIN_QUERY, rankHits, searchCoords, searchGlaciers, searchRegions } from "./search.js";
 import { h, icon, inertAround, PHONE } from "./ui.js";
 
 const DEBOUNCE_MS = 250;
-const ICONS = { glacier: "mountain-snow", complex: "group", region: "square-dashed", place: "map-pin" };
+const ICONS = {
+  glacier: "mountain-snow",
+  complex: "group",
+  region: "square-dashed",
+  place: "map-pin",
+  coord: "locate-fixed",
+};
 
 /**
  * A hit from search.js or photon.js. Which of the optional fields it has
  * depends on its kind.
  *
  * @typedef {object} SearchHit
- * @property {"glacier" | "complex" | "region" | "place"} kind
+ * @property {"glacier" | "complex" | "region" | "place" | "coord"} kind
  * @property {string} title
  * @property {string} subtitle
  * @property {number} score
  * @property {string} [rgiId]  a glacier's
  * @property {number} [row]  a glacier's row in the glacier index
  * @property {string} [complexId]  a complex's
- * @property {{xmin: number, ymin: number, xmax: number, ymax: number}} [bbox]  a region's
- * @property {[number, number]} [center]  a place's [lon, lat]
+ * @property {{xmin: number, ymin: number, xmax: number, ymax: number}} [bbox]  a region's, and a place's with an extent
+ * @property {[number, number]} [center]  a place's or a coordinate's [lon, lat]
  */
+
+/* Inputs that take no typing, where "/" can still focus the search. */
+const KEYLESS = new Set(["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]);
+
+/** Whether `node` takes typed text, so a "/" there is the reader's. */
+function typesText(node) {
+  if (!node?.tagName) return false;
+  if (node.isContentEditable || node.tagName === "TEXTAREA" || node.tagName === "SELECT") return true;
+  return node.tagName === "INPUT" && !KEYLESS.has(/** @type {HTMLInputElement} */ (node).type);
+}
 
 /**
  * Mount the search box in `root`.
@@ -33,6 +49,7 @@ const ICONS = { glacier: "mountain-snow", complex: "group", region: "square-dash
  * @param {HTMLElement} root
  * @param {object} options
  * @param {(hit: SearchHit) => void} options.onPick
+ * @param {() => void} [options.onClear]  hears the reader empty the input
  * @param {() => Promise<object>} options.loadGlacierIndex  called once, on first focus or input
  * @param {object[]} options.regions
  * @param {() => {lat: number, lon: number, zoom: number}} options.view
@@ -42,7 +59,7 @@ const ICONS = { glacier: "mountain-snow", complex: "group", region: "square-dash
  *   unless the input has the focus, where someone may be typing.
  *   clear empties the input and closes the list.
  */
-export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
+export function mountSearch(root, { onPick, onClear, loadGlacierIndex, regions, view }) {
   const listId = "search-list";
   const input = h("input", {
     type: "search",
@@ -53,6 +70,7 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
     "aria-expanded": "false",
     autocomplete: "off",
     placeholder: "Search glaciers, regions and places",
+    "aria-keyshortcuts": "/",
     dataset: { tour: "search-bar" },
   });
   const list = h("ul", { id: listId, role: "listbox", hidden: true });
@@ -79,7 +97,18 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
   /* The open glacier's or complex's name, which Escape puts back. */
   let named = "";
   closeButton.addEventListener("click", () => onClose?.());
-  root.append(searchIcon, backButton, input, closeButton, clearButton, list);
+  /*
+   * A short line at the foot of the search while Photon's places are on their
+   * way. It is no row of the list, so the keys pass it by; the list's
+   * aria-busy says it to a screen reader.
+   */
+  const status = h(
+    "div",
+    { class: "search-status", "aria-hidden": "true", hidden: true },
+    icon("loader-circle"),
+    "Searching places…",
+  );
+  root.append(searchIcon, backButton, input, closeButton, clearButton, list, status);
 
   /* While the search fills the phone's screen, the page behind it is inert. */
   let restore = null;
@@ -101,8 +130,15 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
   let places = [];
   let hits = [];
   let active = -1;
+  /* Whether a Photon request is out. */
+  function setSearching(on) {
+    status.hidden = !on;
+    if (on) list.setAttribute("aria-busy", "true");
+    else list.removeAttribute("aria-busy");
+  }
 
   function close() {
+    setSearching(false);
     list.hidden = true;
     list.replaceChildren();
     hits = [];
@@ -140,7 +176,9 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
 
   function setActive(next) {
     active = next;
-    for (const [i, row] of [...list.children].entries()) row.setAttribute("aria-selected", String(i === active));
+    for (const [i, row] of [...list.querySelectorAll('[role="option"]')].entries()) {
+      row.setAttribute("aria-selected", String(i === active));
+    }
     if (active >= 0) input.setAttribute("aria-activedescendant", `${listId}-${active}`);
     else input.removeAttribute("aria-activedescendant");
   }
@@ -167,12 +205,17 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
   /* Close the full screen search, with the open panel's name back in the input. */
   function leave() {
     reset(named);
+    if (!named) onClear?.();
     setFull(false);
     input.blur();
   }
 
+  /* Coordinates find only themselves. */
   function searchLocal() {
-    local = [...(glacierIndex ? searchGlaciers(glacierIndex, query) : []), ...searchRegions(regions, query)];
+    const coords = searchCoords(query);
+    local = coords.length
+      ? coords
+      : [...(glacierIndex ? searchGlaciers(glacierIndex, query) : []), ...searchRegions(regions, query)];
   }
 
   function ensureIndex() {
@@ -193,6 +236,7 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
 
   async function askPhoton(mine) {
     controller = new AbortController();
+    setSearching(true);
     try {
       const found = await searchPlaces(query, view(), { signal: controller.signal });
       if (mine !== seq) return;
@@ -201,6 +245,7 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
       if (mine !== seq) return;
       places = [];
     }
+    setSearching(false);
     render(true);
   }
 
@@ -211,6 +256,8 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
     seq += 1;
     query = input.value.trim();
     places = [];
+    setSearching(false);
+    if (!input.value) onClear?.();
     if (query.length < MIN_QUERY) {
       local = [];
       close();
@@ -218,6 +265,8 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
     }
     searchLocal();
     render(false);
+    /* Coordinates stay on the page: Photon never hears them. */
+    if (local[0]?.kind === "coord") return;
     const mine = seq;
     timer = setTimeout(() => askPhoton(mine), DEBOUNCE_MS);
   }
@@ -247,6 +296,7 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
   clearButton.addEventListener("mousedown", (event) => event.preventDefault());
   clearButton.addEventListener("click", () => {
     reset("");
+    onClear?.();
     input.focus();
   });
   root.addEventListener("keydown", (event) => {
@@ -254,6 +304,19 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
   });
   PHONE.addEventListener("change", (event) => {
     if (!event.matches) setFull(false);
+  });
+  /*
+   * "/" anywhere but where text is typed focuses the search with its text
+   * selected, to type over. Behind an open dialog the input is inert, so the
+   * key does what it would have done.
+   */
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (typesText(/** @type {HTMLElement} */ (event.target))) return;
+    input.focus();
+    if (document.activeElement !== input) return;
+    event.preventDefault();
+    input.select();
   });
   list.addEventListener("mousedown", (event) => event.preventDefault());
   input.addEventListener("input", update);
@@ -268,11 +331,12 @@ export function mountSearch(root, { onPick, loadGlacierIndex, regions, view }) {
       pick(hits[active] ?? hits[0]);
     } else if (event.key === "Escape") {
       reset(named);
+      if (!named) onClear?.();
     }
   });
   list.addEventListener("click", (event) => {
     const row = event.target.closest('[role="option"]');
-    if (row) pick(hits[[...list.children].indexOf(row)]);
+    if (row) pick(hits[[...list.querySelectorAll('[role="option"]')].indexOf(row)]);
   });
 
   return {
