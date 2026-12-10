@@ -9,6 +9,10 @@ const NAMES = ["glaciers", "regions", "complexes", "centerlines", "intersects"];
  * @property {AbortSignal} [signal]
  */
 
+/** A signal that aborts on `signal`, when there is one, or after `timeoutMs`, whichever comes first. */
+export const withTimeout = (signal, timeoutMs) =>
+  signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
+
 /**
  * The JSON at `url`; rejects on an HTTP error.
  *

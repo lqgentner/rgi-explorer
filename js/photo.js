@@ -4,7 +4,7 @@
  * or the DOM: the caller supplies the outline rings.
  */
 
-import { fetchJson } from "./catalog.js";
+import { fetchJson, withTimeout } from "./catalog.js";
 import { COMMONS_API, ESRI_EXPORT, ESRI_IDENTIFY, mercatorX, mercatorY, SPARQL, TIMEOUT_MS } from "./config.js";
 
 const GLIMS_ID = /^G\d{6}E\d{5}[NS]$/;
@@ -315,10 +315,6 @@ export function imagerySource(data) {
   const date = MONTHS[Number(month) - 1] ? `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}` : null;
   return { provider: found.NICE_DESC, date };
 }
-
-/** An AbortSignal that fires on the caller's signal, if any, or after `timeoutMs`. */
-const withTimeout = (outer, timeoutMs) =>
-  outer ? AbortSignal.any([outer, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
 
 /** The imagery source of the crop esriCrop draws, or null on any error or timeout. */
 export async function findCropSource(
