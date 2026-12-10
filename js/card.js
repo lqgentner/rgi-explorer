@@ -43,7 +43,7 @@ export function rowValue(row, value, onCopy) {
     "div",
     { class: "row-value copyable" },
     h("span", {}, value),
-    copyButton(row.copy.text, row.copy.label, onCopy),
+    copyButton(row.copy.text, `Copy ${row.copy.label}: ${row.copy.text}`, onCopy),
   );
 }
 
@@ -82,7 +82,7 @@ export const factGroup = (group, body) =>
 export function cardTitle(text, id, label, onCopy) {
   const title = h("h2", { class: "card-title" }, text);
   if (text !== id) return title;
-  return h("div", { class: "card-title-row" }, title, copyButton(id, label, onCopy));
+  return h("div", { class: "card-title-row" }, title, copyButton(id, `Copy ${label}: ${id}`, onCopy));
 }
 
 /** An info button about `label` and the popover it toggles, holding `content`; none without content. */
@@ -355,7 +355,7 @@ export function mountCard(root, ctx) {
         "p",
         { class: "card-subtitle" },
         h("span", {}, kind),
-        name ? h("span", { class: "card-id" }, rgiId, copyButton(rgiId, "RGI ID", ctx.onCopy)) : null,
+        name ? h("span", { class: "card-id" }, rgiId, copyButton(rgiId, `Copy RGI ID: ${rgiId}`, ctx.onCopy)) : null,
       ),
     );
   }

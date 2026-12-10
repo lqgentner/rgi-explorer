@@ -94,7 +94,7 @@ export function mountPlacePin(map, { onCopy }) {
       const text = formatCoord(lat, lon);
       button.setAttribute("aria-label", `Pin: ${name || text}`);
       title.textContent = name || "Coordinates";
-      coords.replaceChildren(h("span", {}, text), copyButton(text, "coordinates", onCopy));
+      coords.replaceChildren(h("span", {}, text), copyButton(text, `Copy coordinates: ${text}`, onCopy));
       cardState.set(false);
       marker.setLngLat(lonLat).addTo(map);
       shown = true;

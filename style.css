@@ -3111,15 +3111,15 @@ dialog.usedata {
   line-height: 1.5;
 }
 
-.usedata-block > .copy {
+/* The copy button in the block's top right corner; on the block's grey, its hover disc is a step darker. */
+.usedata-block > .copy-value {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  background: transparent;
+  top: 10px;
+  right: 10px;
 }
 
 @media (hover: hover) {
-  .usedata-block > .copy:hover {
+  .usedata-block > .copy-value:hover {
     background: var(--surface-3);
   }
 }
@@ -3161,18 +3161,6 @@ dialog.usedata {
 
 .usedata-steps li + li {
   margin-top: 4px;
-}
-
-.icon-button.copy {
-  width: 28px;
-  height: 28px;
-  color: var(--muted);
-  vertical-align: middle;
-}
-
-.icon-button.copy .icon {
-  width: 16px;
-  height: 16px;
 }
 
 .usedata-note {

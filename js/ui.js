@@ -154,16 +154,13 @@ export async function copyText(text) {
 }
 
 /**
- * A button that copies `text`, named for `label`: a muted copy icon, in the
- * panels and in the place pin's card. `onCopy(text, button)` copies it and
- * says so.
+ * The page's one copy button: a muted copy icon that copies `text`, named
+ * `name`, such as "Copy GLIMS ID: G008032E46504N", for the panels, the place
+ * pin's card and Use this data. `onCopy(text, button)` copies it and says so
+ * beside the button.
  */
-export function copyButton(text, label, onCopy) {
-  const node = h(
-    "button",
-    { type: "button", class: "copy-value", "aria-label": `Copy ${label}: ${text}`, title: "Copy" },
-    icon("copy"),
-  );
+export function copyButton(text, name, onCopy) {
+  const node = h("button", { type: "button", class: "copy-value", "aria-label": name, title: "Copy" }, icon("copy"));
   node.addEventListener("click", () => onCopy?.(text, node));
   return node;
 }

@@ -406,7 +406,8 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     pill.remove();
     if (at) {
       pill.textContent = text;
-      if (scrollerOf(at)) at.after(pill);
+      /* In a dialog it stays in the dialog, which is drawn over the rest of the page. */
+      if (scrollerOf(at) || at.closest("dialog")) at.after(pill);
       else document.body.append(pill);
       placeBubble(pill, at, roomOf(at), "above");
     }
@@ -631,6 +632,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     catalog,
     sheet: el("sheet"),
     onToggle: (open) => tour.cover("useData", open),
+    onCopy: copy,
   });
   onViewerToggle((open) => tour.cover("viewer", open));
 
