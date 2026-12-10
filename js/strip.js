@@ -6,7 +6,7 @@
  * layout; the same elements serve both.
  */
 
-import { h, iconButton, makeButton, PHONE } from "./ui.js";
+import { h, iconButton, makeButton, PHONE, scrollTrack } from "./ui.js";
 
 /**
  * @typedef {object} StripItem
@@ -33,8 +33,6 @@ export function mountStrip(photo, { label, onOpen }) {
   const tiles = new Map();
   let order = [];
   let index = 0;
-  /* The image an arrow's smooth scroll is heading to; until it gets there, the scroll does not choose the shown image. */
-  let aiming = null;
 
   const clamp = (i) => Math.max(0, Math.min(order.length - 1, i));
 
@@ -99,45 +97,23 @@ export function mountStrip(photo, { label, onOpen }) {
     refreshArrows();
   }
 
-  /** Scroll so image `i` sits at the snap position: its centre on the strip's. */
-  function show(i, { smooth = false } = {}) {
-    if (!order.length) return;
-    index = clamp(i);
-    aiming = smooth ? index : null;
-    refreshArrows();
-    const tile = tiles.get(order[index]).tile;
-    const left = tile.offsetLeft + tile.offsetWidth / 2 - strip.clientWidth / 2;
-    if (typeof strip.scrollTo === "function") strip.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
-    else strip.scrollLeft = left;
-  }
-
-  /* The shown image is the one whose centre is nearest the strip's. */
-  strip.addEventListener(
-    "scroll",
-    () => {
-      if (!strip.clientWidth || !order.length) return;
-      const centre = strip.scrollLeft + strip.clientWidth / 2;
-      let best = 0;
-      let distance = Infinity;
-      order.forEach((key, i) => {
-        const { tile } = tiles.get(key);
-        const d = Math.abs(tile.offsetLeft + tile.offsetWidth / 2 - centre);
-        if (d < distance) [best, distance] = [i, d];
-      });
-      /* On an arrow's way, the images it passes are not shown: the arrows would flip back and forth. */
-      if (aiming !== null) {
-        if (best === aiming) aiming = null;
-        return;
-      }
+  /* The shown image is the one whose centre is nearest the strip's, where it snaps. */
+  const track = scrollTrack(strip, {
+    slides: () => order.map((key) => tiles.get(key).tile),
+    align: "center",
+    onCurrent(best) {
       if (best === index) return;
       index = best;
       refreshArrows();
     },
-    { passive: true },
-  );
-  /* The scroll ended, or the person took over: the scroll chooses again. */
-  for (const type of ["scrollend", "pointerdown", "touchstart", "wheel"]) {
-    strip.addEventListener(type, () => (aiming = null), { passive: true });
+  });
+
+  /** Scroll image `i` to the strip's centre. */
+  function show(i, { smooth = false } = {}) {
+    if (!order.length) return;
+    index = clamp(i);
+    refreshArrows();
+    track.scrollTo(index, { smooth });
   }
 
   prev.addEventListener("click", () => show(index - 1, { smooth: true }));

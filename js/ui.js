@@ -393,6 +393,55 @@ export function placeBubble(bubble, target, room, prefer = "below") {
   bubble.style.setProperty("--arrow-x", `${arrow}px`);
 }
 
+/**
+ * A row of slides that scrolls sideways in `track`, as the photo strip's and
+ * the image viewer's: `slides()` lists them in order, and `align` says where
+ * one rests when it is current, its "center" on the track's or its "start" on
+ * the track's left edge. A scroll makes the slide resting nearest that spot
+ * current, which `onCurrent(index)` hears; on a smooth `scrollTo`, it hears
+ * only the slide it heads to, until the scroll ends or the person takes over.
+ *
+ * @param {HTMLElement} track
+ * @param {{slides: () => HTMLElement[], align?: "center" | "start", onCurrent: (index: number) => void}} options
+ */
+export function scrollTrack(track, { slides, align = "start", onCurrent }) {
+  /* The slide a smooth scroll heads to: the counts and arrows would flip back and forth over the ones it passes. */
+  let aiming = null;
+  const restAt = (slide) =>
+    align === "center" ? slide.offsetLeft + slide.offsetWidth / 2 - track.clientWidth / 2 : slide.offsetLeft;
+  track.addEventListener(
+    "scroll",
+    () => {
+      const list = slides();
+      if (!track.clientWidth || !list.length) return;
+      let best = 0;
+      let distance = Infinity;
+      list.forEach((slide, i) => {
+        const d = Math.abs(restAt(slide) - track.scrollLeft);
+        if (d < distance) [best, distance] = [i, d];
+      });
+      if (aiming === null) onCurrent(best);
+      else if (best === aiming) aiming = null;
+    },
+    { passive: true },
+  );
+  /* The scroll ended, or the person took over: the scroll chooses again. */
+  for (const type of ["scrollend", "pointerdown", "touchstart", "wheel"]) {
+    track.addEventListener(type, () => (aiming = null), { passive: true });
+  }
+  return {
+    /** Scroll slide `i` to where it rests, smoothly or at once. */
+    scrollTo(i, { smooth = false } = {}) {
+      const slide = slides()[i];
+      if (!slide) return;
+      aiming = smooth ? i : null;
+      const left = restAt(slide);
+      if (typeof track.scrollTo === "function") track.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
+      else track.scrollLeft = left;
+    },
+  };
+}
+
 /** The nearest ancestor of `node` that scrolls up and down, whether it has more to show or not; or null. */
 export function scrollerOf(node) {
   for (let at = node.parentElement; at; at = at.parentElement) {
