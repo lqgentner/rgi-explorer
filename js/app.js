@@ -730,57 +730,51 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     else if (action.type === "complex") openComplex(action.id, IF_NEEDED);
   }
 
-  const card = mountCard(cardRoot, {
+  /* Use this data for a glacier or a complex; on the phone the sheet rises to hold it. */
+  function offerData(target) {
+    if (PHONE.matches) setSheetLevel("full");
+    useData.open(target);
+  }
+
+  /* What the glacier card and the complex panel both take from the page. */
+  const panel = {
     catalog,
     regions,
     band,
     sheet,
-    get crop() {
-      return PHONE.matches ? PHONE_CROP : DESKTOP_CROP;
-    },
+    crop: () => (PHONE.matches ? PHONE_CROP : DESKTOP_CROP),
+    onZoom: zoomTo,
+    onShare: share,
+    onUseData: offerData,
+    onAction,
+    onCopy: copy,
+  };
+
+  const card = mountCard(cardRoot, {
+    ...panel,
     parquet: { open: () => glaciers.open(), rowOf: (rgiId) => glaciers.rowOf(rgiId) },
     photos: photosOf,
     onClose: closeGlacier,
-    onZoom: zoomTo,
-    onShare: share,
     /* The search box names the open glacier, however it was opened. */
     onTitle(title) {
       if (shown) search.setText(title);
     },
-    onUseData(glacier) {
-      if (PHONE.matches) setSheetLevel("full");
-      useData.open({
+    onUseData: (glacier) =>
+      offerData({
         kind: "glacier",
         rgiId: glacier.rgiId,
         o1region: glacier.props?.o1region,
         name: glacier.props?.display_name,
-      });
-    },
+      }),
     onInteract: used,
-    onAction,
-    onCopy: copy,
   });
 
   const complexCard = mountComplexCard(cardRoot, {
-    catalog,
-    regions,
-    band,
-    sheet,
-    get crop() {
-      return PHONE.matches ? PHONE_CROP : DESKTOP_CROP;
-    },
+    ...panel,
     read: (complexId) => complexes.read(complexId),
     members: (props) => membersOf(props, glaciers),
     onClose: closeComplex,
-    onZoom: zoomTo,
-    onShare: share,
-    onUseData(target) {
-      if (PHONE.matches) setSheetLevel("full");
-      useData.open(target);
-    },
     onOpenGlacier: (rgiId) => openGlacier({ rgiId }, IF_NEEDED),
-    onAction,
-    onCopy: copy,
     onTitle(title) {
       if (shownComplex) search.setText(title);
     },

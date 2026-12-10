@@ -4,20 +4,11 @@
  * place; one of the two is open at a time.
  */
 
-import {
-  cardFrame,
-  cardTitle,
-  imageryItem,
-  imageryViewerItem,
-  infoButton,
-  keyGrid,
-  placeholder,
-  rowValue,
-} from "./card.js";
-import { complexRows, formatArea, GROUP_TITLES, regionFullName } from "./columns.js";
+import { cardFrame, cardTitle, factGroup, factRow, imageryItem, imageryViewerItem, keyGrid } from "./card.js";
+import { complexRows, formatArea, regionFullName } from "./columns.js";
 import { regionOfId } from "./state.js";
 import { mountStrip } from "./strip.js";
-import { h, PHONE } from "./ui.js";
+import { h } from "./ui.js";
 import { openViewer } from "./viewer.js";
 
 const AREA_UNIT = "km²";
@@ -39,12 +30,13 @@ export function mountComplexCard(root, ctx) {
   const facts = h("div", { class: "complex-facts" });
   const members = h("section", { class: "group members" });
   const regionCode = () => current.props?.o1region ?? regionOfId(current.id);
-  const { photo, head, show } = cardFrame(root, ctx, {
+  const { photo, head, show, showPlaceholder } = cardFrame(root, ctx, {
     label: "Glacier complex",
     className: "card complex-card",
     body: [facts, members],
     onUseData: () => ctx.onUseData?.({ kind: "complex", rgiId: current.id, o1region: regionCode() }),
     onZoom: () => ctx.onZoom?.(current.props?.bbox ?? null),
+    onReframe: () => current && renderPhoto(),
   });
   const strip = mountStrip(photo, {
     label: "Complex image",
@@ -56,11 +48,6 @@ export function mountComplexCard(root, ctx) {
           returnFocus: (i) => strip.buttonAt(i) ?? button,
         });
     },
-  });
-  const empty = placeholder();
-  /* The crop is framed per layout, so a change of layout re-frames it in place. */
-  PHONE.addEventListener("change", () => {
-    if (current) renderPhoto();
   });
 
   function renderHead() {
@@ -79,30 +66,15 @@ export function mountComplexCard(root, ctx) {
       facts.replaceChildren(h("p", { class: "muted" }, state === "loading" ? "Loading…" : READ_FAILED));
       return;
     }
-    /* The central point pins the map, as in the glacier card. */
-    const value = (r) => {
-      if (!r.action) return r.value;
-      const node = h("button", { type: "button", class: "link" }, r.value);
-      node.addEventListener("click", () => ctx.onAction?.(r.action));
-      return node;
-    };
-    const row = (r) => {
-      const [info, popover] = infoButton(r.label, r.description);
-      return h(
-        "div",
-        { class: "row" },
-        h("div", { class: "row-label" }, r.label),
-        rowValue(r, value(r), ctx.onCopy),
-        info,
-        popover,
-      );
-    };
     facts.replaceChildren(
       ...complexRows(props, ctx.catalog.complexColumns ?? new Map(), ctx.regions)
         .map(({ group, rows }) => {
           if (group === "key") return keyGrid(rows);
           if (!rows.length) return null;
-          return h("section", { class: `group group-${group}` }, h("h3", {}, GROUP_TITLES[group]), rows.map(row));
+          return factGroup(
+            group,
+            rows.map((r) => factRow(r, ctx)),
+          );
         })
         .filter(Boolean),
     );
@@ -169,15 +141,14 @@ export function mountComplexCard(root, ctx) {
         ? [
             imageryItem(bbox, {
               key: `imagery:${mine.id}`,
-              crop: ctx.crop,
+              crop: ctx.crop?.(),
               alt: "Satellite imagery of the complex",
               onError,
             }),
           ]
         : [],
     );
-    if (mine.cropFailed) photo.append(empty);
-    else empty.remove();
+    showPlaceholder(mine.cropFailed);
   }
 
   function render() {

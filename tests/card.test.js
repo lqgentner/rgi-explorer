@@ -754,9 +754,7 @@ test("a new glacier starts at its first image", async () => {
 test("a change of layout re-frames the crop in the same image", async () => {
   let phone = false;
   const { root, card, ctx } = setup();
-  Object.defineProperty(ctx, "crop", {
-    get: () => (phone ? { size: [720, 360], top: 0 } : { size: [816, 560], top: 144 }),
-  });
+  ctx.crop = () => (phone ? { size: [720, 360], top: 0 } : { size: [816, 560], top: 144 });
   await card.open({ rgiId: IDS[0], props: WITH_BBOX });
   const crop = root.querySelector("img.photo-crop");
   assert.match(crop.getAttribute("src"), /size=816,560/);
