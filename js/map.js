@@ -649,14 +649,6 @@ function standardPictures(liberty) {
   };
 }
 
-/*
- * How close the centre may come to a pole, as a share of the canvas's shorter
- * side kept between the centre and the pole on screen, or of the globe's
- * diameter once the globe is smaller than the canvas. At 0.2 a globe that
- * fills the canvas, or is smaller, stops near 66°, as Google Maps' globe does,
- * and a larger one reaches MAX_LAT.
- */
-const POLE_MARGIN = 0.2;
 /* MapLibre's own limit for the globe's scale at a latitude. */
 const SCALE_MAX_LAT = 85.051129;
 const cosLat = (lat) => Math.cos((Math.min(Math.abs(lat), SCALE_MAX_LAT) * Math.PI) / 180);
@@ -665,34 +657,118 @@ const FLAT_FROM = 11;
 const FLAT_AT = 12;
 /** The latitude at a Mercator y, 0 at the tiles' north edge and 1 at their south edge. */
 const latOfMercatorY = (y) => (360 / Math.PI) * Math.atan(Math.exp(Math.PI * (1 - 2 * y))) - 90;
+/* The cosine of the globe's limit at the smallest globes: about 66°, where Google Maps' globe stops. */
+const SMALL_GLOBE_COS = 0.4;
 
 /**
- * The centre latitude and zoom of a proposed view on a canvas `width` by
- * `height` CSS pixels, with the centre held back from the poles.
+ * How far from the equator the centre may go at `zoom`, on a canvas `width`
+ * by `height` CSS pixels: the latitude the constraint holds it to.
  *
- * On the globe the pole stays POLE_MARGIN of the canvas's shorter side from
- * the centre, or of the globe's diameter if that is smaller. The globe's
- * radius on screen is MapLibre's `512 * 2^zoom / (2π cos lat)`, and the pole
- * sits about `radius * cos lat` from the centre. A centre moved back keeps the
- * globe's size on screen, so the zoom changes with it, as MapLibre's
- * zoom-and-planet-size example does when it changes latitude.
+ * The limit depends on the zoom alone, as MapLibre's own globe limit does:
+ * a centre moved at one zoom, as an ease moves it, cannot slip past it.
+ * poleConstraint decides how a centre past it moves back.
+ *
+ * On the globe the centre may come nearer a pole the larger the globe is
+ * drawn. With the centre at the limit, the globe's radius R on screen and m
+ * the canvas's shorter side, cos(limit) = 0.2 (m / R)^(2/3), so a drag stops
+ * near 66° on a globe of radius under m / 3, at 71.5° on one of radius m / 2,
+ * 78.5° on one of radius m, and 85.05° from radius 3.5 m. MapLibre's radius
+ * is K / cos(lat), where K = 512 * 2^zoom / 2π, which makes this
+ * cos(limit) = 0.008 (m / K)^2.
  *
  * On the flat map half the canvas's height stays inside the tiles' edge, as
  * MapLibre's own constraint keeps it, so nothing past the edge shows. The
  * flat map's limit takes over across the zooms where the globe flattens, so
  * the limit does not jump half a canvas at once.
  */
-export function holdFromPoles(lat, zoom, width, height) {
-  const radius = (512 * 2 ** zoom) / (2 * Math.PI * cosLat(lat));
-  const ratio = (POLE_MARGIN * Math.min(width, height, 2 * radius)) / radius;
-  const onGlobe = Math.min(MAX_LAT, (Math.acos(ratio) * 180) / Math.PI);
+export function poleLimit(zoom, width, height) {
+  const side = Math.min(width, height);
+  const equatorRadius = (512 * 2 ** zoom) / (2 * Math.PI);
+  const onGlobe = Math.min(
+    MAX_LAT,
+    (Math.acos(Math.min(SMALL_GLOBE_COS, 0.008 * (side / equatorRadius) ** 2)) * 180) / Math.PI,
+  );
   const onFlat = latOfMercatorY(height / 2 / (512 * 2 ** zoom));
   const flatness = Math.max(0, Math.min(1, (zoom - FLAT_FROM) / (FLAT_AT - FLAT_FROM)));
-  const limit = Math.min(MAX_LAT, onGlobe + (onFlat - onGlobe) * flatness);
-  if (Math.abs(lat) <= limit) return { lat, zoom };
-  const held = Math.sign(lat) * limit;
-  /* The flat map's scale does not change with latitude. */
-  return { lat: held, zoom: zoom + (1 - flatness) * Math.log2(cosLat(held) / cosLat(lat)) };
+  return Math.min(MAX_LAT, onGlobe + (onFlat - onGlobe) * flatness);
+}
+
+/** `lat` held to the pole limit at `zoom` on a canvas `width` by `height`. */
+const holdFromPoles = (lat, zoom, width, height) => {
+  const limit = poleLimit(zoom, width, height);
+  return Math.max(-limit, Math.min(limit, lat));
+};
+
+/** The globe's radius on screen, in CSS pixels, with the centre at `lat` and the map at `zoom`: MapLibre's. */
+const globeRadius = (lat, zoom) => (512 * 2 ** zoom) / (2 * Math.PI * cosLat(lat));
+
+/**
+ * The latitude where a globe drawn `radius` pixels across meets the pole
+ * limit, on a canvas `width` by `height`: a drag keeps the globe's size, so
+ * this is where one stops.
+ */
+function stopAt(radius, width, height) {
+  const zoomAt = (lat) => Math.log2((radius * 2 * Math.PI * cosLat(lat)) / 512);
+  if (poleLimit(zoomAt(MAX_LAT), width, height) >= MAX_LAT) return MAX_LAT;
+  let [low, high] = [0, MAX_LAT];
+  for (let step = 0; step < 40; step++) {
+    const lat = (low + high) / 2;
+    if (poleLimit(zoomAt(lat), width, height) >= lat) low = lat;
+    else high = lat;
+  }
+  return low;
+}
+
+/**
+ * The constraint `map` keeps its camera with, as setTransformConstrain takes
+ * it: the centre held back from the poles (poleLimit), and the zoom within
+ * the map's limits, the lower one by the globe's size, as MapLibre's own
+ * constraint keeps it. The canvas's size is the one MapLibre writes into its
+ * style before it constrains a resized map, which reads no layout.
+ *
+ * A centre past the limit moves back as a drag moves it, at the globe's size
+ * on screen, to where that size meets the limit (stopAt), so the zoom changes
+ * with it. A drag keeps the globe's size: MapLibre moves the centre at the
+ * old zoom and then lowers the zoom, and it is the lower zoom that takes the
+ * centre past the limit. Held there at that zoom instead, the globe would
+ * shrink a little each time a drag reached the stop.
+ *
+ * The size is the one asked for, but no larger than the globe drawn now. A
+ * centre moved at an unchanged zoom, as the last step of the ease after a
+ * flick moves it, asks for a larger globe the further it goes toward a pole.
+ * Once the globe starts to flatten, the centre stops at the limit for its
+ * zoom, as MapLibre's flat map stops it.
+ *
+ * MapLibre's setZoom keeps only the zoom of an answer, and asks again with
+ * the old centre and that zoom; the second ask gets the first answer.
+ *
+ * @param {{getCanvas(): HTMLCanvasElement, getCenter(): {lat: number}, getZoom(): number, getMinZoom(): number, getMaxZoom(): number}} map
+ * @param {new (lng: number, lat: number) => any} LngLat
+ */
+export function poleConstraint(map, LngLat) {
+  let last = null;
+  return (lngLat, zoom) => {
+    if (last && lngLat.lng === last.lng && lngLat.lat === last.lat && zoom === last.answer.zoom) return last.answer;
+    const { style } = map.getCanvas();
+    const width = Number.parseFloat(style.width) || 0;
+    const height = Number.parseFloat(style.height) || 0;
+    let [lat, wanted] = [lngLat.lat, Math.min(zoom, map.getMaxZoom())];
+    const limited = holdFromPoles(lat, wanted, width, height);
+    if (limited !== lat && wanted >= FLAT_FROM) {
+      /* The flat map's scale does not change with latitude, and MapLibre pans it at one zoom. */
+      lat = limited;
+    } else if (limited !== lat) {
+      const radius = Math.min(globeRadius(lat, wanted), globeRadius(map.getCenter().lat, map.getZoom()));
+      lat = Math.sign(lat) * stopAt(radius, width, height);
+      wanted = Math.log2((radius * 2 * Math.PI * cosLat(lat)) / 512);
+    }
+    const answer = {
+      center: lat === lngLat.lat ? lngLat : new LngLat(lngLat.lng, lat),
+      zoom: Math.min(Math.max(map.getMinZoom() + Math.log2(cosLat(lat)), wanted), map.getMaxZoom()),
+    };
+    last = lat === lngLat.lat ? null : { lng: lngLat.lng, lat: lngLat.lat, answer };
+    return answer;
+  };
 }
 
 /**
@@ -715,13 +791,13 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   const { maplibregl } = globalThis;
   maplibregl.addProtocol(IMAGERY_PROTOCOL, imageryTile);
   const view = state.view ?? startView();
-  const start = holdFromPoles(clampLat(view.lat), view.zoom, container.clientWidth, container.clientHeight);
+  const startLat = holdFromPoles(clampLat(view.lat), view.zoom, container.clientWidth, container.clientHeight);
   /* The status line holds every credit, so MapLibre adds no attribution control. */
   const map = new maplibregl.Map({
     container,
     style: buildStyle(liberty, rgi, state),
-    center: [view.lon, start.lat],
-    zoom: start.zoom,
+    center: [view.lon, startLat],
+    zoom: view.zoom,
     minZoom: MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     attributionControl: false,
@@ -737,26 +813,11 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
     zoomLevelsToOverscale: undefined,
   });
   /*
-   * The centre keeps back from the poles (holdFromPoles), so a zoom out around
-   * a point near the equator does not swing the globe onto one, and the flat
-   * map shows nothing past the tiles' edge. A constraint, unlike
-   * transformCameraUpdate, also holds the camera a gesture builds on, so a drag
-   * past the limit turns back at once. It replaces MapLibre's own, so it also
-   * keeps the zoom limits, the lower one by the globe's size, as MapLibre's
-   * does. The canvas's size is the one MapLibre writes into its style before
-   * it constrains a resized map, which reads no layout.
+   * A constraint, unlike transformCameraUpdate, also holds the camera a
+   * gesture builds on, so a drag past the limit turns back at once. It
+   * replaces MapLibre's own.
    */
-  map.setTransformConstrain((lngLat, zoom) => {
-    const { style } = map.getCanvas();
-    const width = Number.parseFloat(style.width) || 0;
-    const height = Number.parseFloat(style.height) || 0;
-    const lowest = map.getMinZoom() + Math.log2(cosLat(lngLat.lat));
-    const held = holdFromPoles(lngLat.lat, Math.max(lowest, Math.min(zoom, map.getMaxZoom())), width, height);
-    return {
-      center: held.lat === lngLat.lat ? lngLat : new maplibregl.LngLat(lngLat.lng, held.lat),
-      zoom: Math.min(held.zoom, map.getMaxZoom()),
-    };
-  });
+  map.setTransformConstrain(poleConstraint(map, maplibregl.LngLat));
   retrySource(map, catalog.collections.glaciers.pmtilesUrl);
   /** @type {Promise<void>} */
   const loaded = new Promise((resolve, reject) => {
