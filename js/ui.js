@@ -182,8 +182,11 @@ export async function copyText(text) {
  * beside the button.
  */
 export function copyButton(text, name, onCopy) {
-  const node = h("button", { type: "button", class: "copy-value", "aria-label": name, title: "Copy" }, icon("copy"));
-  node.addEventListener("click", () => onCopy?.(text, node));
+  const node = makeButton(
+    "copy-value",
+    { label: name, title: "Copy", onClick: () => onCopy?.(text, node) },
+    icon("copy"),
+  );
   return node;
 }
 
@@ -318,12 +321,43 @@ const BUBBLE_EDGE = 8;
 /* The arrow keeps this far from the bubble's sides, clear of its rounded corners. */
 const ARROW_INSET = 12;
 
+const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
+
+/**
+ * Where a box of `size` goes beside `target` inside `room`, as `{top, left,
+ * side}`, for the tour's card and the bubbles: on the first of `sides`
+ * ("above", "below", "left" or "right") where it lies wholly `margin` inside
+ * the room, `gap` off the target and centred on it along the other axis; else
+ * on the first side. Either way it is kept inside the room's margin.
+ *
+ * @param {{left: number, top: number, right: number, bottom: number, width: number, height: number}} target
+ * @param {{width: number, height: number}} size
+ * @param {{left: number, top: number, right: number, bottom: number}} room
+ * @param {string[]} sides
+ * @param {{gap: number, margin: number}} spacing
+ */
+export function placeBeside(target, size, room, sides, { gap, margin }) {
+  const [minTop, maxTop] = [room.top + margin, room.bottom - margin - size.height];
+  const [minLeft, maxLeft] = [room.left + margin, room.right - margin - size.width];
+  const centreLeft = clamp(target.left + target.width / 2 - size.width / 2, minLeft, maxLeft);
+  const centreTop = clamp(target.top + target.height / 2 - size.height / 2, minTop, maxTop);
+  const at = {
+    below: { top: target.bottom + gap, left: centreLeft },
+    above: { top: target.top - gap - size.height, left: centreLeft },
+    right: { top: centreTop, left: target.right + gap },
+    left: { top: centreTop, left: target.left - gap - size.width },
+  };
+  const inside = ({ top, left }) => top >= minTop && top <= maxTop && left >= minLeft && left <= maxLeft;
+  const side = sides.find((s) => inside(at[s])) ?? sides[0];
+  return { top: clamp(at[side].top, minTop, maxTop), left: clamp(at[side].left, minLeft, maxLeft), side };
+}
+
 /**
  * Place `bubble`, a .bubble from style.css, beside `target` on its `prefer`
- * side, "above" or "below", or on the other where `room` has no space there.
- * It centres on the target, on whole pixels so its text and edges stay sharp,
- * and keeps inside `room` sideways; its arrow points at the target's middle.
- * The rects are the viewport's; `bubble` is set against its containing block.
+ * side, "above" or "below", or on the other where `room` has no space there,
+ * as placeBeside has it, on whole pixels so its text and edges stay sharp;
+ * its arrow points at the target's middle. The rects are the viewport's;
+ * `bubble` is set against its containing block.
  *
  * @param {HTMLElement} bubble
  * @param {{left: number, right: number, top: number, bottom: number}} room
@@ -333,22 +367,14 @@ export function placeBubble(bubble, target, room, prefer = "below") {
   bubble.style.top = "0px";
   const origin = bubble.getBoundingClientRect();
   const at = target.getBoundingClientRect();
-  const { width, height } = origin;
-  const middle = at.left + at.width / 2;
-  const left = Math.round(
-    Math.max(room.left + BUBBLE_EDGE, Math.min(middle - width / 2, room.right - BUBBLE_EDGE - width)),
-  );
-  const fits = {
-    above: at.top - BUBBLE_GAP - height >= room.top + BUBBLE_EDGE,
-    below: at.bottom + BUBBLE_GAP + height <= room.bottom - BUBBLE_EDGE,
-  };
-  const side =
-    fits[prefer] || !fits[prefer === "above" ? "below" : "above"] ? prefer : prefer === "above" ? "below" : "above";
-  const top = Math.round(side === "above" ? at.top - BUBBLE_GAP - height : at.bottom + BUBBLE_GAP);
+  const sides = prefer === "above" ? ["above", "below"] : ["below", "above"];
+  const spot = placeBeside(at, origin, room, sides, { gap: BUBBLE_GAP, margin: BUBBLE_EDGE });
+  const [left, top] = [Math.round(spot.left), Math.round(spot.top)];
   bubble.style.left = `${left - origin.left}px`;
   bubble.style.top = `${top - origin.top}px`;
-  bubble.dataset.side = side;
-  bubble.style.setProperty("--arrow-x", `${Math.max(ARROW_INSET, Math.min(middle - left, width - ARROW_INSET))}px`);
+  bubble.dataset.side = spot.side;
+  const arrow = clamp(at.left + at.width / 2 - left, ARROW_INSET, origin.width - ARROW_INSET);
+  bubble.style.setProperty("--arrow-x", `${arrow}px`);
 }
 
 /** The nearest ancestor of `node` that scrolls up and down, whether it has more to show or not; or null. */

@@ -6,7 +6,7 @@
  * page is blocked.
  */
 
-import { closeButton, h, makeButton, PHONE } from "./ui.js";
+import { closeButton, h, makeButton, PHONE, placeBeside } from "./ui.js";
 
 /* The popover's distance from its target, and from the viewport's edge. */
 const GAP = 12;
@@ -73,28 +73,16 @@ const textNodes = (text) =>
     .filter(Boolean)
     .map((part) => (part.startsWith("**") ? h("strong", {}, part.slice(2, -2)) : part));
 
-const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
-
 /**
  * Where a box of `box` size goes beside `target`, as `{top, left, side}`: the
- * first of `sides` where it lies wholly inside the viewport's margin, centred
- * on the target along the other axis; else the first side, clamped inside.
+ * first of `sides` where it lies wholly inside the viewport's margin, as
+ * placeBeside in js/ui.js has it.
  */
-export function placeNear(target, box, viewport, sides) {
-  const maxTop = viewport.height - MARGIN - box.height;
-  const maxLeft = viewport.width - MARGIN - box.width;
-  const centreLeft = clamp(target.left + target.width / 2 - box.width / 2, MARGIN, maxLeft);
-  const centreTop = clamp(target.top + target.height / 2 - box.height / 2, MARGIN, maxTop);
-  const at = {
-    below: { top: target.bottom + GAP, left: centreLeft },
-    above: { top: target.top - GAP - box.height, left: centreLeft },
-    right: { top: centreTop, left: target.right + GAP },
-    left: { top: centreTop, left: target.left - GAP - box.width },
-  };
-  const inside = ({ top, left }) => top >= MARGIN && top <= maxTop && left >= MARGIN && left <= maxLeft;
-  const side = sides.find((s) => inside(at[s])) ?? sides[0];
-  return { top: clamp(at[side].top, MARGIN, maxTop), left: clamp(at[side].left, MARGIN, maxLeft), side };
-}
+export const placeNear = (target, box, viewport, sides) =>
+  placeBeside(target, box, { left: 0, top: 0, right: viewport.width, bottom: viewport.height }, sides, {
+    gap: GAP,
+    margin: MARGIN,
+  });
 /**
  * Mount the tour on `root`. `anchor(name)` finds a step's control in the
  * current layout; `panel()` says what is open: null, "glacier" or "complex";
