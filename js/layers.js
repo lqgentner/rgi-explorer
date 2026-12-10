@@ -6,7 +6,7 @@
 
 import { GLACIERS, PREVIEWS } from "./previews.js";
 import { PALETTE, REGION_DASH } from "./styles.js";
-import { afterAnimation, closeButton, h, icon, inertAround, modal, PHONE, svg } from "./ui.js";
+import { afterAnimation, closeButton, disclosure, h, icon, inertAround, modal, PHONE, svg } from "./ui.js";
 import { imageryUrl } from "./viewpreview.js";
 
 const BASES = {
@@ -372,16 +372,19 @@ export function mountLayers(
    * A mouse opens the control while it rests on it, and focus while it stays
    * inside. A touch has no hover: a tap on the closed control opens it, and
    * the thumbnail swaps the base map only when it was open at the press. A
-   * press elsewhere closes it. A mouse that leaves keeps it open while
-   * keyboard focus is inside.
+   * press elsewhere closes it, and Escape, as disclosure has it. A mouse
+   * that leaves keeps it open while keyboard focus is inside.
    */
-  const isOpen = () => wrapper.classList.contains("open");
-  const setOpen = (open) => {
-    thumb.setAttribute("aria-expanded", String(open));
-    panel.toggleAttribute("inert", !open);
-    wrapper.classList.toggle("open", open);
-    catchUp();
-  };
+  const drawerState = disclosure(thumb, {
+    keys: wrapper,
+    inside: (target) => wrapper.contains(target),
+    show(open) {
+      panel.toggleAttribute("inert", !open);
+      wrapper.classList.toggle("open", open);
+      catchUp();
+    },
+  });
+  const { isOpen, set: setOpen } = drawerState;
   let openAtPress = null;
   wrapper.addEventListener("pointerenter", (event) => {
     if (event.pointerType !== "touch") setOpen(true);
@@ -392,9 +395,6 @@ export function mountLayers(
   wrapper.addEventListener("focusin", () => setOpen(true));
   wrapper.addEventListener("focusout", (event) => {
     if (!wrapper.contains(event.relatedTarget) && !wrapper.matches(":hover")) setOpen(false);
-  });
-  document.addEventListener("pointerdown", (event) => {
-    if (!wrapper.contains(event.target)) setOpen(false);
   });
   thumb.addEventListener("pointerdown", () => {
     openAtPress = isOpen();
@@ -413,11 +413,6 @@ export function mountLayers(
     current = other();
     syncBase();
     onBase(current);
-  });
-  wrapper.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    thumb.focus();
-    setOpen(false);
   });
 
   /* Draw every picture afresh, from the latest that loaded or the map's background. */

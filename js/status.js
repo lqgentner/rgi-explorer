@@ -5,7 +5,7 @@
 
 import { forgetfulCache } from "./archive.js";
 import { clampLat, EARTH_RADIUS, ESRI_ATTRIBUTION, TERRAIN_COVERAGE, TILE_SIZE } from "./config.js";
-import { h, icon, PHONE } from "./ui.js";
+import { disclosure, h, icon, PHONE } from "./ui.js";
 
 const EARTH_CIRCUMFERENCE = 2 * Math.PI * EARTH_RADIUS;
 const OSM = { text: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" };
@@ -282,22 +282,19 @@ export function mountStatus(root, rgiMap, catalog, getState, { onPrivacy = null 
    * attribution does, or when the reader first opens a glacier, whichever comes
    * first; the button unfolds them again in place.
    */
-  const info = h(
-    "button",
-    { type: "button", class: "credits-button", "aria-label": "Credits", "aria-expanded": "true" },
-    icon("info"),
-  );
-  const box = h("div", { class: "credits-box open" }, info, list);
-  const setOpen = (open) => {
-    box.classList.toggle("open", open);
-    info.setAttribute("aria-expanded", String(open));
-  };
-  info.addEventListener("click", () => setOpen(!box.classList.contains("open")));
-  box.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !PHONE.matches || !box.classList.contains("open")) return;
-    setOpen(false);
-    info.focus();
+  const info = h("button", { type: "button", class: "credits-button", "aria-label": "Credits" }, icon("info"));
+  const box = h("div", { class: "credits-box" }, info, list);
+  /* Escape folds them on the phone, where the button does; a press elsewhere leaves them. */
+  const unfold = disclosure(info, {
+    keys: box,
+    inside: (target) => box.contains(target),
+    closeOnPress: false,
+    escapeIf: () => PHONE.matches,
+    show: (open) => box.classList.toggle("open", open),
   });
+  const setOpen = unfold.set;
+  setOpen(true);
+  info.addEventListener("click", unfold.toggle);
   let folded = false;
   const fold = () => {
     if (folded) return;

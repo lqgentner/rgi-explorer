@@ -67,7 +67,9 @@ test("Escape folds the credits and returns focus to the info button", () => {
     terrain: false,
   }));
   const box = root.querySelector(".credits-box");
-  box.querySelector(".credit").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const key = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  box.querySelector(".credit").dispatchEvent(key);
+  assert.equal(key.defaultPrevented, true, "the key is the credits', so a running tour does not end on it");
   assert.ok(!box.classList.contains("open"));
   assert.equal(document.activeElement, box.querySelector(".credits-button"));
 });

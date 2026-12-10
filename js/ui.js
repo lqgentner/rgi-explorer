@@ -395,8 +395,49 @@ export function glide(scroller, velocity) {
   if (Math.abs(velocity) > GLIDE_MIN) scroller.scrollBy?.({ top: velocity * GLIDE_MS, behavior: "smooth" });
 }
 
-/* The open popover's close, so opening another closes it, as the page has one open at a time. */
-let closeOpen = null;
+/**
+ * What `button` discloses, its open state kept in one place. `set(open)`
+ * shows or hides it through `show(open)` and sets the button's aria-expanded.
+ * While it is open, Escape in `keys` closes it and takes the key from the
+ * page, so the tour does not end on it too, and gives the button the focus
+ * when the key came from `inside`; unless `closeOnPress` is false, a press on
+ * the page that is not `inside` closes it. `escapeIf()` can turn Escape down.
+ * The page listens only while it is open, so a control that is redrawn leaves
+ * no listener behind.
+ *
+ * @param {HTMLElement} button
+ * @param {{show: (open: boolean) => void, inside: (node: Node | null) => boolean, keys?: EventTarget,
+ *   closeOnPress?: boolean, escapeIf?: () => boolean}} options
+ */
+export function disclosure(button, { show, inside, keys = document, closeOnPress = true, escapeIf = () => true }) {
+  let open = false;
+  const onPress = (event) => {
+    if (!inside(event.target)) set(false);
+  };
+  const onKey = (event) => {
+    if (event.key !== "Escape" || !escapeIf()) return;
+    event.preventDefault();
+    /* The button takes the focus first: a control that opens on focus inside it stays closed. */
+    if (inside(event.target)) button.focus();
+    set(false);
+  };
+  function set(next) {
+    if (next === open) return;
+    open = next;
+    button.setAttribute("aria-expanded", String(open));
+    show(open);
+    const listen = open ? "addEventListener" : "removeEventListener";
+    if (closeOnPress) document[listen]("pointerdown", onPress, true);
+    keys[listen]("keydown", onKey);
+  }
+  /* It starts closed. */
+  button.setAttribute("aria-expanded", "false");
+  show(false);
+  return { set, toggle: () => set(!open), isOpen: () => open };
+}
+
+/* The open popover, so opening another closes it: the page has one open at a time. */
+let openPopover = null;
 
 /**
  * A popover that `button` toggles, holding `children`: a bubble, as the place
@@ -404,41 +445,28 @@ let closeOpen = null;
  * within the width of the panel that holds the button. Insert it beside the
  * button: it sits in the panel's content, so a scroll moves it with the
  * button, as the browser scrolls the rest, with no script to follow. A press
- * elsewhere or Escape closes it.
+ * elsewhere or Escape closes it, as disclosure has it.
  */
 export function popover(button, className, ...children) {
   const node = h("div", { class: `bubble popover ${className}`, hidden: true }, ...children);
-  button.setAttribute("aria-expanded", "false");
   const place = () => placeBubble(node, button, roomOf(button));
-  const outside = (event) => {
-    if (!node.contains(event.target) && !button.contains(event.target)) close();
-  };
-  const onEscape = (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    const inside = node.contains(document.activeElement);
-    close();
-    if (inside) button.focus();
-  };
-  function close() {
-    if (node.hidden) return;
-    node.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", outside, true);
-    document.removeEventListener("keydown", onEscape);
-    window.removeEventListener("resize", place);
-    if (closeOpen === close) closeOpen = null;
-  }
-  button.addEventListener("click", () => {
-    if (!node.hidden) return close();
-    closeOpen?.();
-    closeOpen = close;
-    node.hidden = false;
-    button.setAttribute("aria-expanded", "true");
-    place();
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", onEscape);
-    window.addEventListener("resize", place);
+  /* Set once disclosure returns; its first show(false) comes before. */
+  let state = null;
+  state = disclosure(button, {
+    inside: (target) => node.contains(target) || button.contains(target),
+    show(open) {
+      node.hidden = !open;
+      if (open) {
+        if (openPopover !== state) openPopover?.set(false);
+        openPopover = state;
+        place();
+        window.addEventListener("resize", place);
+      } else {
+        if (openPopover === state) openPopover = null;
+        window.removeEventListener("resize", place);
+      }
+    },
   });
+  button.addEventListener("click", state.toggle);
   return node;
 }
