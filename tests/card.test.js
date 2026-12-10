@@ -419,11 +419,11 @@ test("with a mouse a row shows its ⓘ and copy, and a tile its ⓘ, only under 
     assert.ok(hover.includes(shown), shown);
   assert.doesNotMatch(css, /\.row(:hover)?::before/, "the row itself does not light up: it is no button");
   const rule = (sel) => new RegExp(`\\n${sel}\\s*{([^}]*)}`).exec(css)?.[1] ?? "";
-  for (const sel of ["\\.info", "\\.copy-value"]) {
-    assert.match(rule(sel), /padding: 3px;/, sel);
-    assert.match(rule(sel), /border-radius: 50%;/, `${sel}: a disc, which stays inside a tile's rounded corner`);
-  }
-  assert.match(rule("\\.copy-value \\.icon"), /stroke-width: 1\.5;/, "the copy icon takes the ⓘ's stroke");
+  /* One rule draws the ⓘ and the copy button alike. */
+  const button = rule("\\.info,\\n\\.copy-value");
+  assert.match(button, /padding: 3px;/);
+  assert.match(button, /border-radius: 50%;/, "a disc, which stays inside a tile's rounded corner");
+  assert.match(rule(":is\\(\\.info, \\.copy-value\\) \\.icon"), /stroke-width: 1\.5;/);
 });
 
 test("an unnamed glacier's title is its ID, and copies it", async () => {
