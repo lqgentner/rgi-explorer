@@ -14,7 +14,7 @@ import { CARD_COLUMNS, readRow } from "./parquet.js";
 import { commonsThumb, esriCrop, findCropSource } from "./photo.js";
 import { regionOfId } from "./state.js";
 import { mountStrip } from "./strip.js";
-import { closeButton, copyButton, externalLink, h, icon, joined, PHONE, popover, tablist } from "./ui.js";
+import { closeButton, copyButton, externalLink, h, icon, joined, makeButton, PHONE, popover, tablist } from "./ui.js";
 import { openViewer } from "./viewer.js";
 
 const TABS = [
@@ -29,13 +29,6 @@ const IMAGERY_CREDIT = "Esri, Vantor, Earthstar Geographics";
 const VIEWER_PHOTO_WIDTH = 1600;
 const isHttp = (url) => /^https?:\/\//i.test(url ?? "");
 
-/** A text button that calls `onClick`, with a Lucide icon before its label when `glyph` names one. */
-function button(label, className, onClick, glyph) {
-  const node = h("button", { type: "button", class: className }, ...(glyph ? [icon(glyph)] : []), label);
-  node.addEventListener("click", onClick);
-  return node;
-}
-
 /** A row's value, and its copy button at the far end when the row has one. */
 export function rowValue(row, value, onCopy) {
   if (!row.copy) return h("div", { class: "row-value" }, value);
@@ -43,26 +36,53 @@ export function rowValue(row, value, onCopy) {
     "div",
     { class: "row-value copyable" },
     h("span", {}, value),
-    copyButton(row.copy.text, row.copy.label, onCopy),
+    copyButton(row.copy.text, `Copy ${row.copy.label}: ${row.copy.text}`, onCopy),
   );
 }
+
+/** A fact's value: a button for its action, which `onAction` hears, a link out, or its text. */
+function factValue(row, onAction) {
+  if (row.link) return externalLink(row.link, row.value);
+  if (!row.action) return row.value;
+  const node = makeButton("link", {}, row.value);
+  node.addEventListener("click", () => onAction?.(row.action));
+  return node;
+}
+
+/**
+ * A fact of the glacier card or the complex panel: its label, its value with
+ * any copy button, and its ⓘ with its popover. `value` replaces the drawn
+ * value; a `more` row hides while `folded`, its group's "show more" closed.
+ * `ctx` gives onAction and onCopy.
+ */
+export function factRow(row, ctx, { value = factValue(row, ctx.onAction), folded = false } = {}) {
+  const [info, popover] = infoButton(row.label, row.description);
+  return h(
+    "div",
+    { class: row.more ? "row more" : "row", hidden: Boolean(row.more && folded) },
+    h("div", { class: "row-label" }, row.label),
+    rowValue(row, value, ctx.onCopy),
+    info,
+    popover,
+  );
+}
+
+/** A group of facts under its title. */
+export const factGroup = (group, body) =>
+  h("section", { class: `group group-${group}` }, h("h3", {}, GROUP_TITLES[group]), body);
 
 /** The panel's title, and a button that copies `id`, named `label`, when the title is that ID. */
 export function cardTitle(text, id, label, onCopy) {
   const title = h("h2", { class: "card-title" }, text);
   if (text !== id) return title;
-  return h("div", { class: "card-title-row" }, title, copyButton(id, label, onCopy));
+  return h("div", { class: "card-title-row" }, title, copyButton(id, `Copy ${label}: ${id}`, onCopy));
 }
 
 /** An info button about `label` and the popover it toggles, holding `content`; none without content. */
 export function infoButton(label, ...content) {
   const children = content.filter(Boolean);
   if (!children.length) return [null, null];
-  const button = h(
-    "button",
-    { type: "button", class: "info", "aria-label": `About ${label}` },
-    icon("circle-question-mark"),
-  );
+  const button = makeButton("info", { label: `About ${label}` }, icon("circle-question-mark"));
   return [button, popover(button, "info-popover", ...children)];
 }
 
@@ -115,21 +135,23 @@ export function keyGrid(rows) {
  * section goes in `ctx.sheet` (or `root`), and a close button of its own that
  * calls `ctx.onClose`, the header and the actions go in the band, hidden while the
  * panel is closed, so the other panel can use the band. A change of layout
- * moves them across. `onUseData` and `onZoom` serve the actions.
- * `show(on)` opens or closes the panel.
+ * moves them across. `onUseData` and `onZoom` serve the actions. The crop is
+ * framed per layout, so a change of layout calls `onReframe` to re-frame it.
+ * `show(on)` opens or closes the panel; `showPlaceholder(on)` shows a plain
+ * block in the photo area, in place of a crop that failed.
  */
-export function cardFrame(root, ctx, { label, className, body, onUseData, onZoom }) {
+export function cardFrame(root, ctx, { label, className, body, onUseData, onZoom, onReframe }) {
   const photo = h("div", { class: "photo" });
   const head = h("header", { class: "card-head" });
-  const useData = button("Use this data", "btn primary", onUseData, "database");
+  const useData = makeButton("btn primary", { onClick: onUseData }, icon("database"), "Use this data");
   /* The tour's Use this data step points here. */
   useData.dataset.tour = "use-data";
   const actions = h(
     "div",
     { class: "card-actions" },
     useData,
-    button("Zoom to", "btn", onZoom, "scan-search"),
-    button("Share", "btn", (event) => ctx.onShare?.(event.currentTarget), "share-2"),
+    makeButton("btn", { onClick: onZoom }, icon("scan-search"), "Zoom to"),
+    makeButton("btn", { onClick: (event) => ctx.onShare?.(event.currentTarget) }, icon("share-2"), "Share"),
   );
   const close = closeButton({ className: "card-close" });
   close.addEventListener("click", () => ctx.onClose?.());
@@ -167,13 +189,12 @@ export function cardFrame(root, ctx, { label, className, body, onUseData, onZoom
   }
   place();
   if (ctx.band) PHONE.addEventListener("change", place);
+  PHONE.addEventListener("change", onReframe);
   show(false);
-  return { photo, head, show };
+  const empty = h("div", { class: "photo-placeholder", style: { background: "var(--image-placeholder)" } });
+  const showPlaceholder = (on) => (on ? photo.append(empty) : empty.remove());
+  return { photo, head, show, showPlaceholder };
 }
-
-/** A plain block in place of an imagery crop that failed. */
-export const placeholder = () =>
-  h("div", { class: "photo-placeholder", style: { background: "var(--image-placeholder)" } });
 
 /**
  * The credit of an Esri crop of `bbox` at `size` with `top` rows covered.
@@ -286,19 +307,19 @@ export function mountCard(root, ctx) {
       selectTab(id, focus);
     },
   });
-  const { photo, head, show } = cardFrame(root, ctx, {
+  const { photo, head, show, showPlaceholder } = cardFrame(root, ctx, {
     label: "Glacier",
     className: "card",
     body: [tabs.node, ...Object.values(panels)],
     onUseData: () => ctx.onUseData?.(glacierNow()),
     onZoom: () => ctx.onZoom?.(current.props.bbox ?? current.props),
+    onReframe: () => current && renderPhotoArea(),
   });
   const strip = mountStrip(photo, {
     label: "Glacier images",
     onOpen: (index) =>
       openViewer(viewerItems(), index, { onClose: (i) => strip.show(i), returnFocus: (i) => strip.buttonAt(i) }),
   });
-  const empty = placeholder();
 
   function selectTab(id, focus = false) {
     state.tab = id;
@@ -323,20 +344,9 @@ export function mountCard(root, ctx) {
         "p",
         { class: "card-subtitle" },
         h("span", {}, kind),
-        name ? h("span", { class: "card-id" }, rgiId, copyButton(rgiId, "RGI ID", ctx.onCopy)) : null,
+        name ? h("span", { class: "card-id" }, rgiId, copyButton(rgiId, `Copy RGI ID: ${rgiId}`, ctx.onCopy)) : null,
       ),
     );
-  }
-
-  function renderValue(row) {
-    if (row.list) return renderLinks(row);
-    if (row.link) return externalLink(row.link, row.value);
-    if (row.action) {
-      const node = h("button", { type: "button", class: "link" }, row.value);
-      node.addEventListener("click", () => ctx.onAction?.(row.action));
-      return node;
-    }
-    return row.value;
   }
 
   function renderLinks(row) {
@@ -346,27 +356,20 @@ export function mountCard(root, ctx) {
     /* The first ID that "+ N more" reveals takes the focus from the button it replaces. */
     wrap.append(...shown.map((id, i) => h("span", { class: "link-id", tabIndex: i === SHOWN_LINKS ? -1 : null }, id)));
     if (row.list.length > shown.length) {
-      const more = button(`+ ${row.list.length - shown.length} more`, "link more-links", () => {
-        state.rgi6Open = true;
-        renderOverview();
-        panels.overview.querySelector(".link-id[tabindex]")?.focus();
-      });
+      const more = makeButton(
+        "link more-links",
+        {
+          onClick() {
+            state.rgi6Open = true;
+            renderOverview();
+            panels.overview.querySelector(".link-id[tabindex]")?.focus();
+          },
+        },
+        `+ ${row.list.length - shown.length} more`,
+      );
       wrap.append(more);
     }
     return wrap;
-  }
-
-  /* A `more` row hides while `folded`: its group's "show more" is closed. */
-  function renderRow(row, folded) {
-    const [info, popover] = infoButton(row.label, row.description);
-    return h(
-      "div",
-      { class: row.more ? "row more" : "row", hidden: Boolean(row.more && folded) },
-      h("div", { class: "row-label" }, row.label),
-      rowValue(row, renderValue(row), ctx.onCopy),
-      info,
-      popover,
-    );
   }
 
   function renderOverview() {
@@ -376,14 +379,22 @@ export function mountCard(root, ctx) {
       /* Submission opens on a click already, so open it shows all its rows. */
       const foldable = group !== "submission" && rows.some((r) => r.more);
       const open = state.moreOpen.has(group);
-      const body = rows.map((row) => renderRow(row, foldable && !open));
+      const body = rows.map((row) =>
+        factRow(row, ctx, { value: row.list ? renderLinks(row) : undefined, folded: foldable && !open }),
+      );
       if (foldable) {
-        const toggle = button(open ? "show less" : "show more", "link show-more", () => {
-          if (open) state.moreOpen.delete(group);
-          else state.moreOpen.add(group);
-          renderOverview();
-          panels.overview.querySelector(`.group-${group} .show-more`)?.focus();
-        });
+        const toggle = makeButton(
+          "link show-more",
+          {
+            onClick() {
+              if (open) state.moreOpen.delete(group);
+              else state.moreOpen.add(group);
+              renderOverview();
+              panels.overview.querySelector(`.group-${group} .show-more`)?.focus();
+            },
+          },
+          open ? "show less" : "show more",
+        );
         body.push(toggle);
       }
       if (group === "submission") {
@@ -398,7 +409,7 @@ export function mountCard(root, ctx) {
         });
         return details;
       }
-      return h("section", { class: `group group-${group}` }, h("h3", {}, GROUP_TITLES[group]), body);
+      return factGroup(group, body);
     });
     panels.overview.replaceChildren(...nodes);
   }
@@ -462,7 +473,7 @@ export function mountCard(root, ctx) {
         ? [
             imageryItem(bbox, {
               key: `imagery:${mine.rgiId}`,
-              crop: ctx.crop,
+              crop: ctx.crop?.(),
               alt: IMAGERY_ALT,
               onError: cropFailedFor(mine),
             }),
@@ -470,8 +481,7 @@ export function mountCard(root, ctx) {
         : []),
       ...photos.map((p) => photoItem(p, { alt: photoAlt(), onError: photoFailedFor(mine, p) })),
     ]);
-    if (mine.photos.cropFailed && !photos.length) photo.append(empty);
-    else empty.remove();
+    showPlaceholder(mine.photos.cropFailed && !photos.length);
   }
 
   /** The viewer's items, in the strip's order. */
@@ -499,11 +509,6 @@ export function mountCard(root, ctx) {
     current.photos.photos = Array.isArray(photos) ? photos : [];
     renderPhotoArea();
   }
-
-  /* The crop is framed per layout, so a change of layout re-frames it in place. */
-  PHONE.addEventListener("change", () => {
-    if (current) renderPhotoArea();
-  });
 
   async function load(glacier, mine, signal) {
     const isCurrent = () => current === mine && !signal.aborted;

@@ -5,7 +5,7 @@
  */
 
 import { formatInt } from "./columns.js";
-import { closeButton, externalLink, h, icon, PHONE } from "./ui.js";
+import { closeButton, externalLink, h, icon, makeButton, PHONE } from "./ui.js";
 
 const KEY = "rgi-explorer:welcome";
 const USER_GUIDE = "https://rgidata.org/user_guide/";
@@ -41,7 +41,7 @@ export function welcomeTitle(count, version) {
  */
 export function mountWelcome(root, { title, autoShow, onTour }) {
   const close = closeButton({ className: "welcome-close" });
-  const tour = h("button", { type: "button", class: "btn primary" }, "Take the tour");
+  const tour = makeButton("btn primary", {}, "Take the tour");
   const node = h(
     "section",
     { class: "welcome", "aria-labelledby": "welcome-title", hidden: true },
@@ -91,11 +91,7 @@ export function mountWelcome(root, { title, autoShow, onTour }) {
  * @returns {{button: HTMLButtonElement}}
  */
 export function mountHelp({ desktop, phone }, { onHelp }) {
-  const button = h(
-    "button",
-    { type: "button", class: "help-btn", "aria-label": "Help", title: "Help" },
-    icon("circle-question-mark"),
-  );
+  const button = makeButton("help-btn", { label: "Help", tip: true }, icon("circle-question-mark"));
   button.addEventListener("click", () => onHelp());
   const place = () => {
     if (PHONE.matches) phone.prepend(button);

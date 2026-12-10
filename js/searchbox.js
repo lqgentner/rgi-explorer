@@ -6,7 +6,7 @@
 
 import { searchPlaces } from "./photon.js";
 import { MIN_QUERY, rankHits, searchCoords, searchGlaciers, searchRegions } from "./search.js";
-import { h, icon, inertAround, PHONE } from "./ui.js";
+import { h, icon, iconButton, inertAround, PHONE } from "./ui.js";
 
 const DEBOUNCE_MS = 250;
 const ICONS = {
@@ -74,23 +74,11 @@ export function mountSearch(root, { onPick, onClear, loadGlacierIndex, regions, 
     dataset: { tour: "search-bar" },
   });
   const list = h("ul", { id: listId, role: "listbox", hidden: true });
-  const closeButton = h(
-    "button",
-    { type: "button", class: "icon-button search-close", "aria-label": "Close", hidden: true },
-    icon("x"),
-  );
+  const closeButton = iconButton("x", "Close", "search-close", { hidden: true });
   /* The full screen search's way back to the map, in the search icon's place. */
-  const backButton = h(
-    "button",
-    { type: "button", class: "icon-button search-back", "aria-label": "Back to the map" },
-    icon("arrow-left"),
-  );
+  const backButton = iconButton("arrow-left", "Back to the map", "search-back");
   /* The full screen search's ✕, in Close's place: it empties the input. */
-  const clearButton = h(
-    "button",
-    { type: "button", class: "icon-button search-clear", "aria-label": "Clear the search" },
-    icon("x"),
-  );
+  const clearButton = iconButton("x", "Clear the search", "search-clear");
   const searchIcon = icon("search");
   searchIcon.classList.add("search-icon");
   let onClose = null;
@@ -203,9 +191,14 @@ export function mountSearch(root, { onPick, onClear, loadGlacierIndex, regions, 
   }
 
   /* Close the full screen search, with the open panel's name back in the input. */
-  function leave() {
+  /* Escape's undo: the open glacier's or complex's name back, or an empty search, which clears its pin. */
+  function putBack() {
     reset(named);
     if (!named) onClear?.();
+  }
+
+  function leave() {
+    putBack();
     setFull(false);
     input.blur();
   }
@@ -330,8 +323,7 @@ export function mountSearch(root, { onPick, onClear, loadGlacierIndex, regions, 
     } else if (event.key === "Enter") {
       pick(hits[active] ?? hits[0]);
     } else if (event.key === "Escape") {
-      reset(named);
-      if (!named) onClear?.();
+      putBack();
     }
   });
   list.addEventListener("click", (event) => {

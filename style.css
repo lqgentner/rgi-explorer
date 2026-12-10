@@ -2413,10 +2413,11 @@ table.members .num {
 }
 
 /*
- * The copy button of a row, a title, an ID or the place pin's card, from
- * js/ui.js: a muted copy icon, with the ⓘ's box and stroke, a light disc on
- * hover.
+ * The page's small round buttons: the ⓘ, from js/card.js, and the copy
+ * button, from js/ui.js. A muted 14px icon, thin as the text, in a 20px disc
+ * that lights on hover.
  */
+.info,
 .copy-value {
   flex: none;
   margin: 0;
@@ -2426,17 +2427,18 @@ table.members .num {
   background: none;
   color: var(--muted);
   line-height: 0;
+  vertical-align: middle;
   cursor: pointer;
 }
 
-.copy-value .icon {
+:is(.info, .copy-value) .icon {
   width: 14px;
   height: 14px;
   stroke-width: 1.5;
 }
 
 @media (hover: hover) {
-  .copy-value:hover {
+  :is(.info, .copy-value):hover {
     background: var(--surface-2);
   }
 }
@@ -2493,31 +2495,6 @@ table.members .num {
 /* A popover sits above what follows its button in the panel. */
 .popover {
   z-index: 5;
-}
-
-/* The ⓘ: the copy button's box, so the two sit level and light alike, a disc on hover. */
-.info {
-  margin: 0;
-  padding: 3px;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--muted);
-  line-height: 0;
-  vertical-align: middle;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .info:hover {
-    background: var(--surface-2);
-  }
-}
-
-.info .icon {
-  width: 14px;
-  height: 14px;
-  stroke-width: 1.5;
 }
 
 .link {
@@ -3111,15 +3088,15 @@ dialog.usedata {
   line-height: 1.5;
 }
 
-.usedata-block > .copy {
+/* The copy button in the block's top right corner; on the block's grey, its hover disc is a step darker. */
+.usedata-block > .copy-value {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  background: transparent;
+  top: 10px;
+  right: 10px;
 }
 
 @media (hover: hover) {
-  .usedata-block > .copy:hover {
+  .usedata-block > .copy-value:hover {
     background: var(--surface-3);
   }
 }
@@ -3138,7 +3115,7 @@ dialog.usedata {
   color: #20794d;
 }
 
-.usedata code :is(span.dv, span.fl) {
+.usedata code span.dv {
   color: #ad0000;
 }
 
@@ -3161,18 +3138,6 @@ dialog.usedata {
 
 .usedata-steps li + li {
   margin-top: 4px;
-}
-
-.icon-button.copy {
-  width: 28px;
-  height: 28px;
-  color: var(--muted);
-  vertical-align: middle;
-}
-
-.icon-button.copy .icon {
-  width: 16px;
-  height: 16px;
 }
 
 .usedata-note {

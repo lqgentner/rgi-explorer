@@ -18,11 +18,9 @@ const { document, window } = await loadPage({
     return new Response("{}", { status: 404 });
   },
 });
+/* What the page heard copied, and the button each copy was said beside. */
 const copied = [];
-Object.defineProperty(globalThis.navigator, "clipboard", {
-  configurable: true,
-  value: { writeText: async (text) => void copied.push(text) },
-});
+const copiedAt = [];
 
 const { loadCatalog } = await load("js/catalog.js");
 const { snippet, references, highlight, mountUseData } = await load("js/usedata.js");
@@ -204,7 +202,13 @@ const click = (node) => node.dispatchEvent(new window.MouseEvent("click", { bubb
 const key = (node, name) => node.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true }));
 const scopeShown = () => !dialog().querySelector("fieldset.segmented").hidden;
 
-const useData = mountUseData(document.body, { catalog });
+const useData = mountUseData(document.body, {
+  catalog,
+  onCopy: (text, at) => {
+    copied.push(text);
+    copiedAt.push(at);
+  },
+});
 
 test("the dialog opens on Python and this glacier with the exact snippet", () => {
   const opener = document.createElement("button");
@@ -285,7 +289,7 @@ test("the tab stays as the reader left it at the next open", () => {
   useData.close();
 });
 
-test("Copy is an icon in the snippet's top right corner; it writes the snippet and says Copied", async () => {
+test("Copy is the page's copy icon in the snippet's top right corner, and hands the page the snippet to copy", async () => {
   useData.open(ALETSCH);
   const copy = button(dialog(), "Copy");
   assert.equal(copy.textContent, "", "an icon, named by its label");
@@ -296,8 +300,8 @@ test("Copy is an icon in the snippet's top right corner; it writes the snippet a
   click(copy);
   await settle();
   assert.equal(copied.at(-1), code());
-  assert.equal(copy.getAttribute("aria-label"), "Copied");
-  assert.ok(copy.querySelector("use").getAttribute("href").endsWith("#check"));
+  assert.equal(copiedAt.at(-1), copy, "the page says Copied beside it, as for every copy button");
+  assert.ok(copy.classList.contains("copy-value"));
   useData.close();
 });
 

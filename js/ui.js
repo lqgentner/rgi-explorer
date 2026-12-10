@@ -125,23 +125,45 @@ export function icon(name) {
 }
 
 /**
+ * The page's buttons, built in one place: a button of `className` holding
+ * `children`, which calls `onClick` on a press. `label` names it when its
+ * children are an icon or a sign; with `tip`, the label is its tooltip too,
+ * as on the map's controls. Other `props` go to h().
+ *
+ * @param {string} className
+ * @param {{label?: string, tip?: boolean, onClick?: (event: MouseEvent) => void, [prop: string]: any}} [options]
+ * @param {...any} children
+ */
+export function makeButton(className, { label, tip = false, onClick, ...props } = {}, ...children) {
+  const node = h(
+    "button",
+    { type: "button", class: className, "aria-label": label, title: tip ? label : null, ...props },
+    ...children,
+  );
+  if (onClick) node.addEventListener("click", onClick);
+  return node;
+}
+
+/**
+ * A round button that shows the Lucide icon `glyph`, named `label`.
+ * `className` places and colours it in style.css; the options are makeButton's.
+ *
+ * @param {string} glyph
+ * @param {string} label
+ * @param {string} [className]
+ * @param {Parameters<typeof makeButton>[1]} [options]
+ */
+export const iconButton = (glyph, label, className = "", options = {}) =>
+  makeButton(`icon-button ${className}`.trim(), { label, ...options }, icon(glyph));
+
+/**
  * The round ✕ that closes a surface. `className` places and colours it in
  * style.css; `tour` names it for the tour's ring.
  *
  * @param {{className?: string, label?: string, tour?: string}} [options]
  */
-export function closeButton({ className = "", label = "Close", tour } = {}) {
-  return h(
-    "button",
-    {
-      type: "button",
-      class: `icon-button ${className}`.trim(),
-      "aria-label": label,
-      dataset: tour ? { tour } : undefined,
-    },
-    icon("x"),
-  );
-}
+export const closeButton = ({ className = "", label = "Close", tour } = {}) =>
+  iconButton("x", label, className, { dataset: tour ? { tour } : null });
 
 /** Write `text` to the clipboard; resolves true when it worked, false when the browser refused. */
 export async function copyText(text) {
@@ -154,17 +176,17 @@ export async function copyText(text) {
 }
 
 /**
- * A button that copies `text`, named for `label`: a muted copy icon, in the
- * panels and in the place pin's card. `onCopy(text, button)` copies it and
- * says so.
+ * The page's one copy button: a muted copy icon that copies `text`, named
+ * `name`, such as "Copy GLIMS ID: G008032E46504N", for the panels, the place
+ * pin's card and Use this data. `onCopy(text, button)` copies it and says so
+ * beside the button.
  */
-export function copyButton(text, label, onCopy) {
-  const node = h(
-    "button",
-    { type: "button", class: "copy-value", "aria-label": `Copy ${label}: ${text}`, title: "Copy" },
+export function copyButton(text, name, onCopy) {
+  const node = makeButton(
+    "copy-value",
+    { label: name, title: "Copy", onClick: () => onCopy?.(text, node) },
     icon("copy"),
   );
-  node.addEventListener("click", () => onCopy?.(text, node));
   return node;
 }
 
@@ -292,6 +314,22 @@ export function modal({ nodes, isOpen, show, hide, onToggle, onEscape, backdrop 
   return api;
 }
 
+/**
+ * modal() for one `<dialog>`, which it opens and closes as a modal dialog.
+ * The other options are modal()'s.
+ *
+ * @param {HTMLDialogElement} dialog
+ * @param {{onToggle?: (open: boolean) => void, onEscape?: () => void, backdrop?: boolean}} [options]
+ */
+export const dialogModal = (dialog, options = {}) =>
+  modal({
+    nodes: [dialog],
+    isOpen: () => isDialogOpen(dialog),
+    show: () => openDialog(dialog),
+    hide: () => closeDialog(dialog),
+    ...options,
+  });
+
 /* The gap between a bubble and what it points at, room for its arrow, in px. */
 const BUBBLE_GAP = 8;
 /* A bubble keeps this far inside its room's edges, in px. */
@@ -299,12 +337,43 @@ const BUBBLE_EDGE = 8;
 /* The arrow keeps this far from the bubble's sides, clear of its rounded corners. */
 const ARROW_INSET = 12;
 
+const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
+
+/**
+ * Where a box of `size` goes beside `target` inside `room`, as `{top, left,
+ * side}`, for the tour's card and the bubbles: on the first of `sides`
+ * ("above", "below", "left" or "right") where it lies wholly `margin` inside
+ * the room, `gap` off the target and centred on it along the other axis; else
+ * on the first side. Either way it is kept inside the room's margin.
+ *
+ * @param {{left: number, top: number, right: number, bottom: number, width: number, height: number}} target
+ * @param {{width: number, height: number}} size
+ * @param {{left: number, top: number, right: number, bottom: number}} room
+ * @param {string[]} sides
+ * @param {{gap: number, margin: number}} spacing
+ */
+export function placeBeside(target, size, room, sides, { gap, margin }) {
+  const [minTop, maxTop] = [room.top + margin, room.bottom - margin - size.height];
+  const [minLeft, maxLeft] = [room.left + margin, room.right - margin - size.width];
+  const centreLeft = clamp(target.left + target.width / 2 - size.width / 2, minLeft, maxLeft);
+  const centreTop = clamp(target.top + target.height / 2 - size.height / 2, minTop, maxTop);
+  const at = {
+    below: { top: target.bottom + gap, left: centreLeft },
+    above: { top: target.top - gap - size.height, left: centreLeft },
+    right: { top: centreTop, left: target.right + gap },
+    left: { top: centreTop, left: target.left - gap - size.width },
+  };
+  const inside = ({ top, left }) => top >= minTop && top <= maxTop && left >= minLeft && left <= maxLeft;
+  const side = sides.find((s) => inside(at[s])) ?? sides[0];
+  return { top: clamp(at[side].top, minTop, maxTop), left: clamp(at[side].left, minLeft, maxLeft), side };
+}
+
 /**
  * Place `bubble`, a .bubble from style.css, beside `target` on its `prefer`
- * side, "above" or "below", or on the other where `room` has no space there.
- * It centres on the target, on whole pixels so its text and edges stay sharp,
- * and keeps inside `room` sideways; its arrow points at the target's middle.
- * The rects are the viewport's; `bubble` is set against its containing block.
+ * side, "above" or "below", or on the other where `room` has no space there,
+ * as placeBeside has it, on whole pixels so its text and edges stay sharp;
+ * its arrow points at the target's middle. The rects are the viewport's;
+ * `bubble` is set against its containing block.
  *
  * @param {HTMLElement} bubble
  * @param {{left: number, right: number, top: number, bottom: number}} room
@@ -314,22 +383,63 @@ export function placeBubble(bubble, target, room, prefer = "below") {
   bubble.style.top = "0px";
   const origin = bubble.getBoundingClientRect();
   const at = target.getBoundingClientRect();
-  const { width, height } = origin;
-  const middle = at.left + at.width / 2;
-  const left = Math.round(
-    Math.max(room.left + BUBBLE_EDGE, Math.min(middle - width / 2, room.right - BUBBLE_EDGE - width)),
-  );
-  const fits = {
-    above: at.top - BUBBLE_GAP - height >= room.top + BUBBLE_EDGE,
-    below: at.bottom + BUBBLE_GAP + height <= room.bottom - BUBBLE_EDGE,
-  };
-  const side =
-    fits[prefer] || !fits[prefer === "above" ? "below" : "above"] ? prefer : prefer === "above" ? "below" : "above";
-  const top = Math.round(side === "above" ? at.top - BUBBLE_GAP - height : at.bottom + BUBBLE_GAP);
+  const sides = prefer === "above" ? ["above", "below"] : ["below", "above"];
+  const spot = placeBeside(at, origin, room, sides, { gap: BUBBLE_GAP, margin: BUBBLE_EDGE });
+  const [left, top] = [Math.round(spot.left), Math.round(spot.top)];
   bubble.style.left = `${left - origin.left}px`;
   bubble.style.top = `${top - origin.top}px`;
-  bubble.dataset.side = side;
-  bubble.style.setProperty("--arrow-x", `${Math.max(ARROW_INSET, Math.min(middle - left, width - ARROW_INSET))}px`);
+  bubble.dataset.side = spot.side;
+  const arrow = clamp(at.left + at.width / 2 - left, ARROW_INSET, origin.width - ARROW_INSET);
+  bubble.style.setProperty("--arrow-x", `${arrow}px`);
+}
+
+/**
+ * A row of slides that scrolls sideways in `track`, as the photo strip's and
+ * the image viewer's: `slides()` lists them in order, and `align` says where
+ * one rests when it is current, its "center" on the track's or its "start" on
+ * the track's left edge. A scroll makes the slide resting nearest that spot
+ * current, which `onCurrent(index)` hears; on a smooth `scrollTo`, it hears
+ * only the slide it heads to, until the scroll ends or the person takes over.
+ *
+ * @param {HTMLElement} track
+ * @param {{slides: () => HTMLElement[], align?: "center" | "start", onCurrent: (index: number) => void}} options
+ */
+export function scrollTrack(track, { slides, align = "start", onCurrent }) {
+  /* The slide a smooth scroll heads to: the counts and arrows would flip back and forth over the ones it passes. */
+  let aiming = null;
+  const restAt = (slide) =>
+    align === "center" ? slide.offsetLeft + slide.offsetWidth / 2 - track.clientWidth / 2 : slide.offsetLeft;
+  track.addEventListener(
+    "scroll",
+    () => {
+      const list = slides();
+      if (!track.clientWidth || !list.length) return;
+      let best = 0;
+      let distance = Infinity;
+      list.forEach((slide, i) => {
+        const d = Math.abs(restAt(slide) - track.scrollLeft);
+        if (d < distance) [best, distance] = [i, d];
+      });
+      if (aiming === null) onCurrent(best);
+      else if (best === aiming) aiming = null;
+    },
+    { passive: true },
+  );
+  /* The scroll ended, or the person took over: the scroll chooses again. */
+  for (const type of ["scrollend", "pointerdown", "touchstart", "wheel"]) {
+    track.addEventListener(type, () => (aiming = null), { passive: true });
+  }
+  return {
+    /** Scroll slide `i` to where it rests, smoothly or at once. */
+    scrollTo(i, { smooth = false } = {}) {
+      const slide = slides()[i];
+      if (!slide) return;
+      aiming = smooth ? i : null;
+      const left = restAt(slide);
+      if (typeof track.scrollTo === "function") track.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
+      else track.scrollLeft = left;
+    },
+  };
 }
 
 /** The nearest ancestor of `node` that scrolls up and down, whether it has more to show or not; or null. */
@@ -395,8 +505,49 @@ export function glide(scroller, velocity) {
   if (Math.abs(velocity) > GLIDE_MIN) scroller.scrollBy?.({ top: velocity * GLIDE_MS, behavior: "smooth" });
 }
 
-/* The open popover's close, so opening another closes it, as the page has one open at a time. */
-let closeOpen = null;
+/**
+ * What `button` discloses, its open state kept in one place. `set(open)`
+ * shows or hides it through `show(open)` and sets the button's aria-expanded.
+ * While it is open, Escape in `keys` closes it and takes the key from the
+ * page, so the tour does not end on it too, and gives the button the focus
+ * when the key came from `inside`; unless `closeOnPress` is false, a press on
+ * the page that is not `inside` closes it. `escapeIf()` can turn Escape down.
+ * The page listens only while it is open, so a control that is redrawn leaves
+ * no listener behind.
+ *
+ * @param {HTMLElement} button
+ * @param {{show: (open: boolean) => void, inside: (node: Node | null) => boolean, keys?: EventTarget,
+ *   closeOnPress?: boolean, escapeIf?: () => boolean}} options
+ */
+export function disclosure(button, { show, inside, keys = document, closeOnPress = true, escapeIf = () => true }) {
+  let open = false;
+  const onPress = (event) => {
+    if (!inside(event.target)) set(false);
+  };
+  const onKey = (event) => {
+    if (event.key !== "Escape" || !escapeIf()) return;
+    event.preventDefault();
+    /* The button takes the focus first: a control that opens on focus inside it stays closed. */
+    if (inside(event.target)) button.focus();
+    set(false);
+  };
+  function set(next) {
+    if (next === open) return;
+    open = next;
+    button.setAttribute("aria-expanded", String(open));
+    show(open);
+    const listen = open ? "addEventListener" : "removeEventListener";
+    if (closeOnPress) document[listen]("pointerdown", onPress, true);
+    keys[listen]("keydown", onKey);
+  }
+  /* It starts closed. */
+  button.setAttribute("aria-expanded", "false");
+  show(false);
+  return { set, toggle: () => set(!open), isOpen: () => open };
+}
+
+/* The open popover, so opening another closes it: the page has one open at a time. */
+let openPopover = null;
 
 /**
  * A popover that `button` toggles, holding `children`: a bubble, as the place
@@ -404,41 +555,28 @@ let closeOpen = null;
  * within the width of the panel that holds the button. Insert it beside the
  * button: it sits in the panel's content, so a scroll moves it with the
  * button, as the browser scrolls the rest, with no script to follow. A press
- * elsewhere or Escape closes it.
+ * elsewhere or Escape closes it, as disclosure has it.
  */
 export function popover(button, className, ...children) {
   const node = h("div", { class: `bubble popover ${className}`, hidden: true }, ...children);
-  button.setAttribute("aria-expanded", "false");
   const place = () => placeBubble(node, button, roomOf(button));
-  const outside = (event) => {
-    if (!node.contains(event.target) && !button.contains(event.target)) close();
-  };
-  const onEscape = (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    const inside = node.contains(document.activeElement);
-    close();
-    if (inside) button.focus();
-  };
-  function close() {
-    if (node.hidden) return;
-    node.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", outside, true);
-    document.removeEventListener("keydown", onEscape);
-    window.removeEventListener("resize", place);
-    if (closeOpen === close) closeOpen = null;
-  }
-  button.addEventListener("click", () => {
-    if (!node.hidden) return close();
-    closeOpen?.();
-    closeOpen = close;
-    node.hidden = false;
-    button.setAttribute("aria-expanded", "true");
-    place();
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", onEscape);
-    window.addEventListener("resize", place);
+  /* Set once disclosure returns; its first show(false) comes before. */
+  let state = null;
+  state = disclosure(button, {
+    inside: (target) => node.contains(target) || button.contains(target),
+    show(open) {
+      node.hidden = !open;
+      if (open) {
+        if (openPopover !== state) openPopover?.set(false);
+        openPopover = state;
+        place();
+        window.addEventListener("resize", place);
+      } else {
+        if (openPopover === state) openPopover = null;
+        window.removeEventListener("resize", place);
+      }
+    },
   });
+  button.addEventListener("click", state.toggle);
   return node;
 }

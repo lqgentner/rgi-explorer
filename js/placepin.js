@@ -7,7 +7,7 @@
  */
 
 import { formatCoord } from "./coords.js";
-import { copyButton, h, placeBubble, svg } from "./ui.js";
+import { copyButton, disclosure, h, makeButton, placeBubble, svg } from "./ui.js";
 
 /* Lucide's map-pin, drawn here so its drop and its dot take their own colours. */
 const DROP = "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0";
@@ -28,9 +28,9 @@ const PRESS_SLOP_PX = 4;
  *   show moves the pin to `lonLat`, with the card closed; clear takes it away.
  */
 export function mountPlacePin(map, { onCopy }) {
-  const button = h(
-    "button",
-    { type: "button", class: "place-pin-button", "aria-expanded": "false", "aria-controls": "place-pin-card" },
+  const button = makeButton(
+    "place-pin-button",
+    { "aria-controls": "place-pin-card" },
     svg(
       "svg",
       { viewBox: "0 0 24 24", "aria-hidden": "true" },
@@ -50,24 +50,20 @@ export function mountPlacePin(map, { onCopy }) {
   const marker = new maplibregl.Marker({ element, anchor: "bottom", offset: [0, TIP_PX] });
   let shown = false;
 
-  /* An open card sits above the pin, or below it where the map has no room above. */
-  const fit = () => placeBubble(card, button, map.getContainer().getBoundingClientRect(), "above");
   /*
-   * As a popover does, the open card closes on a press off the map. On the
-   * map, the pin and its card included, a click closes it as the page says,
-   * so a drag that pans the map keeps it open.
+   * An open card sits above the pin, or below it where the map has no room
+   * above. As a popover does, it closes on Escape and on a press off the map.
+   * On the map, the pin and its card included, a click closes it as the page
+   * says, so a drag that pans the map keeps it open.
    */
-  const outside = (event) => {
-    if (!map.getContainer().contains(/** @type {Node} */ (event.target))) setOpen(false);
-  };
-  const setOpen = (open) => {
-    card.hidden = !open;
-    button.setAttribute("aria-expanded", String(open));
-    if (open) {
-      fit();
-      document.addEventListener("pointerdown", outside, true);
-    } else document.removeEventListener("pointerdown", outside, true);
-  };
+  const cardState = disclosure(button, {
+    keys: element,
+    inside: (target) => element.contains(target) || map.getContainer().contains(target),
+    show(open) {
+      card.hidden = !open;
+      if (open) placeBubble(card, button, map.getContainer().getBoundingClientRect(), "above");
+    },
+  });
 
   /* A press, a double press or a drag on the pin or its card is theirs, not the map's. */
   for (const type of ["click", "dblclick", "mousedown", "touchstart", "contextmenu"]) {
@@ -83,21 +79,14 @@ export function mountPlacePin(map, { onCopy }) {
     const from = pressed;
     pressed = null;
     if (from && event.detail > 0 && Math.hypot(event.clientX - from.x, event.clientY - from.y) > PRESS_SLOP_PX) return;
-    setOpen(card.hidden);
+    cardState.toggle();
     /*
      * MapLibre keeps a press on a marker from focusing it, so Escape would not
      * reach the card. A press by pointer draws no focus ring for it.
      */
-    if (!card.hidden && event.detail > 0) button.focus({ preventScroll: true, focusVisible: false });
+    if (cardState.isOpen() && event.detail > 0) button.focus({ preventScroll: true, focusVisible: false });
   });
   button.addEventListener("dblclick", (event) => event.stopPropagation());
-  element.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || card.hidden) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setOpen(false);
-    button.focus();
-  });
 
   return {
     show({ lonLat, name = null }) {
@@ -105,19 +94,19 @@ export function mountPlacePin(map, { onCopy }) {
       const text = formatCoord(lat, lon);
       button.setAttribute("aria-label", `Pin: ${name || text}`);
       title.textContent = name || "Coordinates";
-      coords.replaceChildren(h("span", {}, text), copyButton(text, "coordinates", onCopy));
-      setOpen(false);
+      coords.replaceChildren(h("span", {}, text), copyButton(text, `Copy coordinates: ${text}`, onCopy));
+      cardState.set(false);
       marker.setLngLat(lonLat).addTo(map);
       shown = true;
     },
     clear() {
       if (!shown) return;
-      setOpen(false);
+      cardState.set(false);
       marker.remove();
       shown = false;
     },
     closeCard() {
-      setOpen(false);
+      cardState.set(false);
     },
     isShown: () => shown,
   };

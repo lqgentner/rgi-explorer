@@ -11,10 +11,9 @@ import { regionOfId } from "./state.js";
 import {
   closeButton,
   closeDialog,
-  copyText,
+  copyButton,
   externalLink,
   h,
-  icon,
   isDialogOpen,
   modal,
   openDialog,
@@ -42,7 +41,6 @@ const SCOPES = {
     { value: "all", label: "All complexes", file: "complexes" },
   ],
 };
-const COPIED_MS = 1500;
 const PLUGIN_PAGE = "https://plugins.qgis.org/plugins/portolan_registry_qgis/";
 
 /*
@@ -195,27 +193,10 @@ function sizeOf(url) {
   return sizes.get(url);
 }
 
-/**
- * An icon button that copies `text()` and shows a check, named "Copied", for
- * a moment. Fails quietly.
- */
-function copyButton(text, label = "Copy") {
-  const button = h("button", { type: "button", class: "icon-button copy" });
-  const show = (glyph, name) => {
-    button.replaceChildren(icon(glyph));
-    button.setAttribute("aria-label", name);
-    button.title = name;
-  };
-  show("copy", label);
-  let timer = null;
-  button.addEventListener("click", async () => {
-    if (!(await copyText(text()))) return;
-    show("check", "Copied");
-    clearTimeout(timer);
-    timer = setTimeout(() => show("copy", label), COPIED_MS);
-  });
-  return button;
-}
+/* What hears a copy, to say so beside its button: the page's, from mountUseData. */
+let onCopy = null;
+/** A copy button for `text`, named `name`, as every copy button on the page is. */
+const copy = (text, name) => copyButton(text, name, (...args) => onCopy?.(...args));
 
 /*
  * Syntax colours, as Quarto's documentation pages draw them: each token in a
@@ -276,7 +257,7 @@ const codeBlock = (text, lang, className = "usedata-code", label = "Copy") =>
     "div",
     { class: "usedata-block" },
     h("pre", { class: className }, h("code", {}, highlight(text, lang))),
-    copyButton(() => text, label),
+    copy(text, label),
   );
 
 /** A segmented control as a radio group under a legend. */
@@ -439,7 +420,7 @@ function citationPanel(catalog) {
           "div",
           { class: "usedata-block" },
           h("p", { class: "usedata-cite" }, ref.text),
-          copyButton(() => ref.text, "Copy citation"),
+          copy(ref.text, "Copy citation"),
         ),
         ref.bibtex ? codeBlock(ref.bibtex, "bibtex", "usedata-bibtex", "Copy BibTeX") : null,
       ),
@@ -459,9 +440,11 @@ let mounted = 0;
  * scope stay as the reader left them.
  *
  * @param {HTMLElement} root
- * @param {{catalog: object, sheet?: HTMLElement, onToggle?: (open: boolean) => void}} ctx
+ * @param {{catalog: object, sheet?: HTMLElement, onToggle?: (open: boolean) => void,
+ *   onCopy?: (text: string, button: HTMLElement) => void}} ctx
  */
-export function mountUseData(root, { catalog, sheet = root, onToggle }) {
+export function mountUseData(root, { catalog, sheet = root, onToggle, onCopy: copied }) {
+  onCopy = copied;
   mounted += 1;
   const id = `usedata-${mounted}`;
   /** @type {{tool: "python"|"duckdb"|"qgis"|"citation", scope: string}} */

@@ -12,7 +12,7 @@ export const TOGGLES = {
 };
 
 /** The zoom from which the map draws the second-order region outlines. */
-export const REGION2_MINZOOM = 3;
+const REGION2_MINZOOM = 3;
 
 /** The region outlines' dashes, in line widths: dash, gap. */
 export const REGION_DASH = { 1: [4, 2], 2: [5, 3] };

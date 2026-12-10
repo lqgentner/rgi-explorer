@@ -1,7 +1,7 @@
 /* The shareable page state: query parameters for choices, the hash for the view. */
 
 export const LAYERS = ["regions", "centerlines", "intersects"];
-export const DEFAULT_LAYERS = new Set(["regions"]);
+const DEFAULT_LAYERS = new Set(["regions"]);
 
 /** The first-order region code inside an RGI glacier or complex ID, such as "11" in RGI2000-v7.0-G-11-02596. */
 export const regionOfId = (id) => /-[GC]-(\d{2})-/.exec(id ?? "")?.[1] ?? null;

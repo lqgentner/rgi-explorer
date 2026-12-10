@@ -6,7 +6,7 @@
  * or in 3D.
  */
 
-import { h, svg } from "./ui.js";
+import { h, makeButton, svg } from "./ui.js";
 
 /* How far one click on an arrow turns the map, in degrees. */
 export const ROTATE_STEP = 45;
@@ -34,11 +34,8 @@ const ARROWS = [
  * @returns {{update(view: {bearing: number, pitch: number, terrain: boolean}): void}}
  */
 export function mountCompass(root, { onRotate, onReset }) {
-  const button = (className, label, action, ...children) => {
-    const node = h("button", { type: "button", class: className, "aria-label": label, title: label }, ...children);
-    node.addEventListener("click", action);
-    return node;
-  };
+  const button = (className, label, onClick, ...children) =>
+    makeButton(className, { label, tip: true, onClick }, ...children);
   const needle = svg(
     "svg",
     { class: "compass-needle", width: 28, height: 28, viewBox: "0 0 28 28", "aria-hidden": "true" },

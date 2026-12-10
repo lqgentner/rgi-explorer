@@ -6,7 +6,7 @@
 
 import { GLACIERS, PREVIEWS } from "./previews.js";
 import { PALETTE, REGION_DASH } from "./styles.js";
-import { afterAnimation, closeButton, h, icon, inertAround, modal, PHONE, svg } from "./ui.js";
+import { afterAnimation, closeButton, disclosure, h, icon, inertAround, makeButton, modal, PHONE, svg } from "./ui.js";
 import { imageryUrl } from "./viewpreview.js";
 
 const BASES = {
@@ -32,13 +32,13 @@ const PREVIEW_LAND = "#eceff1";
 
 const line = (color, width) => ({ fill: "none", stroke: color, "stroke-width": width });
 /* A region outline's dashes, as on the map but finer, to read at the preview's small size. */
-export const PREVIEW_DASH = 0.7;
+const PREVIEW_DASH = 0.7;
 /*
  * The ice under the glacier previews: a step deeper than the map's fill, which
  * is nearly the land's color. At 48 px the land between two outlet lobes
  * would otherwise pass for ice.
  */
-export const PREVIEW_ICE = "#dcf0fb";
+const PREVIEW_ICE = "#dcf0fb";
 const GLACIER_PAINT = { fill: PREVIEW_ICE, stroke: PALETTE.glacierOutline, "stroke-width": 0.5 };
 /* The glaciers in the regions preview: each a zero-length line, drawn as a dot by its round caps. */
 const DOT = { fill: "none", stroke: PALETTE.glacierOutline, "stroke-width": 1.5 };
@@ -156,9 +156,9 @@ function swapImage(img, url, done) {
 function toggleButtons({ layers, onToggle }) {
   const on = new Set(layers);
   const parts = TOGGLES.map(({ name, label }) => {
-    const button = h(
-      "button",
-      { type: "button", class: "layer-toggle", dataset: { name } },
+    const button = makeButton(
+      "layer-toggle",
+      { dataset: { name } },
       preview(name),
       h("span", { class: "layer-name", dataset: { label } }, label),
     );
@@ -232,12 +232,7 @@ export function mountLayers(
   /* The phone's pane: the base map tiles and the toggles, opened by a round button. */
   const tiles = Object.entries(BASES).map(([key, { label }]) => {
     const img = h("img", { src: pictureSrc(key), alt: "", width: 48, height: 48 });
-    const button = h(
-      "button",
-      { type: "button", class: "base-tile" },
-      img,
-      h("span", { class: "layer-name", dataset: { label } }, label),
-    );
+    const button = makeButton("base-tile", {}, img, h("span", { class: "layer-name", dataset: { label } }, label));
     button.addEventListener("click", () => {
       current = key;
       syncBase();
@@ -263,9 +258,9 @@ export function mountLayers(
     ),
     h("section", { class: "pane-section" }, h("h3", {}, "RGI layers"), paneToggles),
   );
-  const openPane = h(
-    "button",
-    { type: "button", class: "round-button layers-open", "aria-label": "Layers", dataset: { tour: "layers-phone" } },
+  const openPane = makeButton(
+    "round-button layers-open",
+    { label: "Layers", dataset: { tour: "layers-phone" } },
     icon("layers-2"),
   );
 
@@ -274,9 +269,9 @@ export function mountLayers(
   const badge = h("span", { class: "layers-badge" }, icon("layers-2"), "Layers");
   /* Closed, the picture says "Layers"; open, it names the map a click swaps to. */
   const caption = h("span", { class: "layers-caption" });
-  const thumb = h(
-    "button",
-    { type: "button", class: "layers-thumb", dataset: { tour: "layers-desktop" } },
+  const thumb = makeButton(
+    "layers-thumb",
+    { dataset: { tour: "layers-desktop" } },
     h("span", { class: "layers-picture" }, image, badge, caption),
   );
   const drawer = h("div", { class: "layers-drawer" });
@@ -372,16 +367,19 @@ export function mountLayers(
    * A mouse opens the control while it rests on it, and focus while it stays
    * inside. A touch has no hover: a tap on the closed control opens it, and
    * the thumbnail swaps the base map only when it was open at the press. A
-   * press elsewhere closes it. A mouse that leaves keeps it open while
-   * keyboard focus is inside.
+   * press elsewhere closes it, and Escape, as disclosure has it. A mouse
+   * that leaves keeps it open while keyboard focus is inside.
    */
-  const isOpen = () => wrapper.classList.contains("open");
-  const setOpen = (open) => {
-    thumb.setAttribute("aria-expanded", String(open));
-    panel.toggleAttribute("inert", !open);
-    wrapper.classList.toggle("open", open);
-    catchUp();
-  };
+  const drawerState = disclosure(thumb, {
+    keys: wrapper,
+    inside: (target) => wrapper.contains(target),
+    show(open) {
+      panel.toggleAttribute("inert", !open);
+      wrapper.classList.toggle("open", open);
+      catchUp();
+    },
+  });
+  const { isOpen, set: setOpen } = drawerState;
   let openAtPress = null;
   wrapper.addEventListener("pointerenter", (event) => {
     if (event.pointerType !== "touch") setOpen(true);
@@ -392,9 +390,6 @@ export function mountLayers(
   wrapper.addEventListener("focusin", () => setOpen(true));
   wrapper.addEventListener("focusout", (event) => {
     if (!wrapper.contains(event.relatedTarget) && !wrapper.matches(":hover")) setOpen(false);
-  });
-  document.addEventListener("pointerdown", (event) => {
-    if (!wrapper.contains(event.target)) setOpen(false);
   });
   thumb.addEventListener("pointerdown", () => {
     openAtPress = isOpen();
@@ -413,11 +408,6 @@ export function mountLayers(
     current = other();
     syncBase();
     onBase(current);
-  });
-  wrapper.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    thumb.focus();
-    setOpen(false);
   });
 
   /* Draw every picture afresh, from the latest that loaded or the map's background. */
@@ -481,11 +471,7 @@ export function mountLayers(
 export function mountTerrain(root, { on, onChange }) {
   let state = false;
 
-  const button = h(
-    "button",
-    { type: "button", class: "terrain-btn", "aria-label": "3D terrain", title: "3D terrain" },
-    "3D",
-  );
+  const button = makeButton("terrain-btn", { label: "3D terrain", tip: true }, "3D");
   root.append(button);
 
   const apply = (next) => {
@@ -506,11 +492,7 @@ export function mountTerrain(root, { on, onChange }) {
  * The phone is touch only, and style.css hides them there.
  */
 export function mountZoom(root, rgiMap) {
-  const zoomButton = (text, label, action) => {
-    const button = h("button", { type: "button", class: "zoom-btn", "aria-label": label, title: label }, text);
-    button.addEventListener("click", action);
-    return button;
-  };
+  const zoomButton = (text, label, onClick) => makeButton("zoom-btn", { label, tip: true, onClick }, text);
   root.append(
     h(
       "div",
@@ -536,9 +518,9 @@ const LOCATE_TITLES = {
  * @returns {HTMLElement}
  */
 export function mountLocate(root, { onLocate }) {
-  const button = h(
-    "button",
-    { type: "button", class: "locate-btn", "aria-label": "Show my location", title: "Show my location" },
+  const button = makeButton(
+    "locate-btn",
+    { label: "Show my location", tip: true },
     /* One SVG, so the dot and the circle share one centre; boxes would each round to the screen's pixels. */
     svg(
       "svg",

@@ -1,5 +1,6 @@
 /* Place search through the Photon geocoder. */
 
+import { withTimeout } from "./catalog.js";
 import { PHOTON, PHOTON_TIMEOUT_MS } from "./config.js";
 import { SCORE } from "./search.js";
 
@@ -45,8 +46,7 @@ export async function searchPlaces(q, { lat, lon, zoom }, { fetch = globalThis.f
     limit: String(LIMIT),
     lang: "en",
   }).toString();
-  const timeout = AbortSignal.timeout(PHOTON_TIMEOUT_MS);
-  const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  const response = await fetch(url, { signal: withTimeout(signal, PHOTON_TIMEOUT_MS) });
   if (!response.ok) return [];
   const { features = [] } = await response.json();
   return features

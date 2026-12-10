@@ -191,11 +191,17 @@ test("the imagery's viewer frames its own crop and asks identify for it", async 
   assert.equal(viewer.open || viewer.hasAttribute("open"), false);
 });
 
-test("Use this data shows the exact Python snippet", () => {
+test("Use this data shows the exact Python snippet, and its copy says so in the dialog", async () => {
   click(button($("#card"), "Use this data"));
   const dialog = $("dialog.usedata");
   assert.ok(dialog.open);
   assert.equal(dialog.querySelector(".usedata-code code").textContent, PYTHON);
+  /* The snippet draws again once the file's size is read; copy from the one that stays. */
+  await settle();
+  click(dialog.querySelector(".usedata-block .copy-value"));
+  await waitFor(() => copied.at(-1) === PYTHON);
+  /* The notice is the page's bubble, in the dialog, which is drawn over the rest of the page. */
+  await waitFor(() => dialog.querySelector(".notice-pill")?.textContent === "Copied");
   click(dialog.querySelector(".usedata-close"));
   assert.equal(dialog.open, false);
 });

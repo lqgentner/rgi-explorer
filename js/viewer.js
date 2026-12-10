@@ -9,14 +9,14 @@
 
 import {
   afterAnimation,
-  closeDialog,
+  dialogModal,
   h,
-  icon,
+  iconButton,
   isDialogOpen,
   modal,
-  openDialog,
   PHONE,
   closeButton as roundClose,
+  scrollTrack,
 } from "./ui.js";
 
 /**
@@ -40,8 +40,8 @@ let count = null;
 let status = null;
 /* The phone's background, behind the track so a swipe does not move it: blurred pictures, each fading in over the last. */
 let backdrops = null;
-/* The slide an arrow's smooth scroll is heading to: until it gets there, the scroll does not choose the current image. */
-let aiming = null;
+/* The track's scrolling from slide to slide, from scrollTrack. */
+let slider = null;
 /** The open viewer: { items, slides, srcs, credits, blurs, wanted, index, loaded, onClose, returnFocus }. */
 let state = null;
 
@@ -203,13 +203,6 @@ function reveal(picture) {
   });
 }
 
-function scrollTo(i, smooth) {
-  const { figure } = state.slides[i];
-  const left = figure.offsetLeft;
-  if (typeof track.scrollTo === "function") track.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
-  else track.scrollLeft = left;
-}
-
 /** Make image `i` the current one; `scroll` moves the track there too. */
 function go(i, { scroll = true, smooth = false } = {}) {
   if (!state) return;
@@ -234,24 +227,15 @@ function go(i, { scroll = true, smooth = false } = {}) {
   }
   credit.replaceChildren(state.credits[index]);
   backdrop(index);
-  aiming = scroll && smooth ? index : null;
-  if (scroll) scrollTo(index, smooth);
+  if (scroll) slider.scrollTo(index, { smooth });
 }
 
 function build() {
   closeButton = roundClose({ className: "viewer-close", tour: "viewer-close" });
   /* Not a Tab stop: Chromium would otherwise focus the scroller and ring the whole screen. */
   track = h("div", { class: "viewer-track", tabindex: "-1" });
-  prev = h(
-    "button",
-    { type: "button", class: "icon-button viewer-prev", "aria-label": "Previous image" },
-    icon("chevron-left"),
-  );
-  next = h(
-    "button",
-    { type: "button", class: "icon-button viewer-next", "aria-label": "Next image" },
-    icon("chevron-right"),
-  );
+  prev = iconButton("chevron-left", "Previous image", "viewer-prev");
+  next = iconButton("chevron-right", "Next image", "viewer-next");
   credit = h("div", { class: "viewer-credit" });
   count = h("span", { class: "viewer-count", "aria-hidden": "true" });
   status = h("span", { class: "viewer-status visually-hidden", "aria-live": "polite" });
@@ -260,12 +244,7 @@ function build() {
   backdrops = h("div", { class: "viewer-backdrops", "aria-hidden": "true" });
   dialog = h("dialog", { class: "viewer", "aria-label": "Images" }, backdrops, track, dock, closeButton);
   document.body.append(dialog);
-  const node = dialog;
-  surface = modal({
-    nodes: [node],
-    isOpen: () => isDialogOpen(node),
-    show: () => openDialog(node),
-    hide: () => closeDialog(node),
+  surface = dialogModal(dialog, {
     onToggle: (open) => {
       for (const fn of toggleListeners) fn(open);
     },
@@ -295,33 +274,16 @@ function build() {
     step(event.key === "ArrowLeft" ? -1 : 1);
   });
   /* A swipe moves the track; the slide that starts nearest its left edge becomes current, whatever the gap between slides. */
-  track.addEventListener(
-    "scroll",
-    () => {
-      if (!state || !track.clientWidth) return;
-      let best = 0;
-      let distance = Infinity;
-      state.slides.forEach(({ figure }, i) => {
-        const d = Math.abs(figure.offsetLeft - track.scrollLeft);
-        if (d < distance) [best, distance] = [i, d];
-      });
-      /* On an arrow's way, the slides it passes are not current: the counter and credit would flip back and forth. */
-      if (aiming !== null) {
-        if (best === aiming) aiming = null;
-        return;
-      }
+  slider = scrollTrack(track, {
+    slides: () => state?.slides.map(({ figure }) => figure) ?? [],
+    onCurrent(best) {
       if (best !== state.index) go(best, { scroll: false });
     },
-    { passive: true },
-  );
-  /* The scroll ended, or the person took over: the scroll chooses again. */
-  for (const type of ["scrollend", "pointerdown", "touchstart", "wheel"]) {
-    track.addEventListener(type, () => (aiming = null), { passive: true });
-  }
+  });
   /* The layouts size the slides alike, but the viewport changed: centre the current one again. The phone shows its background. */
   PHONE.addEventListener("change", () => {
     if (!state) return;
-    scrollTo(state.index, false);
+    slider.scrollTo(state.index);
     backdrop(state.index);
   });
 }
@@ -356,7 +318,6 @@ export function openViewer(items, index, { onClose, returnFocus } = {}) {
     return { figure, img };
   });
   backdrops.replaceChildren();
-  aiming = null;
   controls.hidden = items.length < 2;
   track.replaceChildren(...slides.map((s) => s.figure));
   state = {

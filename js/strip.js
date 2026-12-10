@@ -6,7 +6,7 @@
  * layout; the same elements serve both.
  */
 
-import { h, icon, PHONE } from "./ui.js";
+import { h, iconButton, makeButton, PHONE, scrollTrack } from "./ui.js";
 
 /**
  * @typedef {object} StripItem
@@ -25,18 +25,14 @@ import { h, icon, PHONE } from "./ui.js";
  */
 export function mountStrip(photo, { label, onOpen }) {
   const strip = h("div", { class: "strip", role: "group", "aria-label": label });
-  const arrow = (side, text, glyph) =>
-    h("button", { type: "button", class: `icon-button photo-${side}`, "aria-label": text, hidden: true }, icon(glyph));
-  const prev = arrow("prev", "Previous image", "chevron-left");
-  const next = arrow("next", "Next image", "chevron-right");
+  const prev = iconButton("chevron-left", "Previous image", "photo-prev", { hidden: true });
+  const next = iconButton("chevron-right", "Next image", "photo-next", { hidden: true });
   photo.append(strip, prev, next);
 
   /** key -> { tile, button, img, credit, count, item } */
   const tiles = new Map();
   let order = [];
   let index = 0;
-  /* The image an arrow's smooth scroll is heading to; until it gets there, the scroll does not choose the shown image. */
-  let aiming = null;
 
   const clamp = (i) => Math.max(0, Math.min(order.length - 1, i));
 
@@ -53,7 +49,7 @@ export function mountStrip(photo, { label, onOpen }) {
   function makeTile(item) {
     const img = h("img", { src: item.src, alt: item.alt });
     img.addEventListener("error", () => tiles.get(item.key)?.item.onError?.());
-    const button = h("button", { type: "button", class: "strip-open" }, img);
+    const button = makeButton("strip-open", {}, img);
     button.addEventListener("click", () => onOpen?.(order.indexOf(item.key), button));
     const credit = item.credit();
     const tile = h("div", { class: "strip-tile", dataset: { key: item.key } }, button, credit);
@@ -101,45 +97,23 @@ export function mountStrip(photo, { label, onOpen }) {
     refreshArrows();
   }
 
-  /** Scroll so image `i` sits at the snap position: its centre on the strip's. */
-  function show(i, { smooth = false } = {}) {
-    if (!order.length) return;
-    index = clamp(i);
-    aiming = smooth ? index : null;
-    refreshArrows();
-    const tile = tiles.get(order[index]).tile;
-    const left = tile.offsetLeft + tile.offsetWidth / 2 - strip.clientWidth / 2;
-    if (typeof strip.scrollTo === "function") strip.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
-    else strip.scrollLeft = left;
-  }
-
-  /* The shown image is the one whose centre is nearest the strip's. */
-  strip.addEventListener(
-    "scroll",
-    () => {
-      if (!strip.clientWidth || !order.length) return;
-      const centre = strip.scrollLeft + strip.clientWidth / 2;
-      let best = 0;
-      let distance = Infinity;
-      order.forEach((key, i) => {
-        const { tile } = tiles.get(key);
-        const d = Math.abs(tile.offsetLeft + tile.offsetWidth / 2 - centre);
-        if (d < distance) [best, distance] = [i, d];
-      });
-      /* On an arrow's way, the images it passes are not shown: the arrows would flip back and forth. */
-      if (aiming !== null) {
-        if (best === aiming) aiming = null;
-        return;
-      }
+  /* The shown image is the one whose centre is nearest the strip's, where it snaps. */
+  const track = scrollTrack(strip, {
+    slides: () => order.map((key) => tiles.get(key).tile),
+    align: "center",
+    onCurrent(best) {
       if (best === index) return;
       index = best;
       refreshArrows();
     },
-    { passive: true },
-  );
-  /* The scroll ended, or the person took over: the scroll chooses again. */
-  for (const type of ["scrollend", "pointerdown", "touchstart", "wheel"]) {
-    strip.addEventListener(type, () => (aiming = null), { passive: true });
+  });
+
+  /** Scroll image `i` to the strip's centre. */
+  function show(i, { smooth = false } = {}) {
+    if (!order.length) return;
+    index = clamp(i);
+    refreshArrows();
+    track.scrollTo(index, { smooth });
   }
 
   prev.addEventListener("click", () => show(index - 1, { smooth: true }));

@@ -8,10 +8,10 @@
  * the CSP in index.html, so a new host needs a line here.
  */
 
-import { closeButton, closeDialog, externalLink, h, isDialogOpen, modal, openDialog } from "./ui.js";
+import { closeButton, dialogModal, externalLink, h, modal } from "./ui.js";
 
 export const OPERATOR = { name: "Luis Gentner", email: "luis.gentner@geo.uzh.ch" };
-export const UPDATED = "7 November 2026";
+const UPDATED = "7 November 2026";
 
 /**
  * @typedef {object} Service
@@ -169,15 +169,8 @@ function build() {
     ),
   );
   document.body.append(dialog);
-  const node = dialog;
   /* Escape, the ✕ and a click on the backdrop close it, and focus goes back to the Privacy link. */
-  surface = modal({
-    nodes: [node],
-    isOpen: () => isDialogOpen(node),
-    show: () => openDialog(node),
-    hide: () => closeDialog(node),
-    backdrop: true,
-  });
+  surface = dialogModal(dialog, { backdrop: true });
   close.addEventListener("click", () => surface?.close());
 }
 

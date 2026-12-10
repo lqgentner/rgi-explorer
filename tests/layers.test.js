@@ -285,9 +285,9 @@ test("Escape closes the control and returns focus to the thumbnail", () => {
   const { root } = layers();
   document.body.append(root);
   hover(root);
-  root
-    .querySelector(".layer-toggle")
-    .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const key = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  root.querySelector(".layer-toggle").dispatchEvent(key);
+  assert.equal(key.defaultPrevented, true, "the key is the control's, so a running tour does not end on it");
   assert.equal(root.querySelector(".layers-panel").hasAttribute("inert"), true);
   assert.equal(document.activeElement, root.querySelector(".layers-thumb"));
   root.remove();

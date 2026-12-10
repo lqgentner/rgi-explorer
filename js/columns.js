@@ -129,7 +129,7 @@ export function formatArea(value) {
   return (size < 9.995 ? HUNDREDTH : size < 999.95 ? TENTH : INTEGER).format(value);
 }
 
-export const formatDegrees = (value) => `${TENTH.format(value)}°`;
+const formatDegrees = (value) => `${TENTH.format(value)}°`;
 
 function formatValue(entry, props) {
   const value = props[entry.column];
