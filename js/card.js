@@ -14,7 +14,7 @@ import { CARD_COLUMNS, readRow } from "./parquet.js";
 import { commonsThumb, esriCrop, findCropSource } from "./photo.js";
 import { regionOfId } from "./state.js";
 import { mountStrip } from "./strip.js";
-import { closeButton, copyButton, externalLink, h, icon, joined, PHONE, popover, tablist } from "./ui.js";
+import { closeButton, copyButton, externalLink, h, icon, joined, makeButton, PHONE, popover, tablist } from "./ui.js";
 import { openViewer } from "./viewer.js";
 
 const TABS = [
@@ -28,13 +28,6 @@ const IMAGERY_CREDIT = "Esri, Vantor, Earthstar Geographics";
 /* The width of the Commons thumbnail the viewer shows. */
 const VIEWER_PHOTO_WIDTH = 1600;
 const isHttp = (url) => /^https?:\/\//i.test(url ?? "");
-
-/** A text button that calls `onClick`, with a Lucide icon before its label when `glyph` names one. */
-function button(label, className, onClick, glyph) {
-  const node = h("button", { type: "button", class: className }, ...(glyph ? [icon(glyph)] : []), label);
-  node.addEventListener("click", onClick);
-  return node;
-}
 
 /** A row's value, and its copy button at the far end when the row has one. */
 export function rowValue(row, value, onCopy) {
@@ -51,7 +44,7 @@ export function rowValue(row, value, onCopy) {
 function factValue(row, onAction) {
   if (row.link) return externalLink(row.link, row.value);
   if (!row.action) return row.value;
-  const node = h("button", { type: "button", class: "link" }, row.value);
+  const node = makeButton("link", {}, row.value);
   node.addEventListener("click", () => onAction?.(row.action));
   return node;
 }
@@ -89,11 +82,7 @@ export function cardTitle(text, id, label, onCopy) {
 export function infoButton(label, ...content) {
   const children = content.filter(Boolean);
   if (!children.length) return [null, null];
-  const button = h(
-    "button",
-    { type: "button", class: "info", "aria-label": `About ${label}` },
-    icon("circle-question-mark"),
-  );
+  const button = makeButton("info", { label: `About ${label}` }, icon("circle-question-mark"));
   return [button, popover(button, "info-popover", ...children)];
 }
 
@@ -154,15 +143,15 @@ export function keyGrid(rows) {
 export function cardFrame(root, ctx, { label, className, body, onUseData, onZoom, onReframe }) {
   const photo = h("div", { class: "photo" });
   const head = h("header", { class: "card-head" });
-  const useData = button("Use this data", "btn primary", onUseData, "database");
+  const useData = makeButton("btn primary", { onClick: onUseData }, icon("database"), "Use this data");
   /* The tour's Use this data step points here. */
   useData.dataset.tour = "use-data";
   const actions = h(
     "div",
     { class: "card-actions" },
     useData,
-    button("Zoom to", "btn", onZoom, "scan-search"),
-    button("Share", "btn", (event) => ctx.onShare?.(event.currentTarget), "share-2"),
+    makeButton("btn", { onClick: onZoom }, icon("scan-search"), "Zoom to"),
+    makeButton("btn", { onClick: (event) => ctx.onShare?.(event.currentTarget) }, icon("share-2"), "Share"),
   );
   const close = closeButton({ className: "card-close" });
   close.addEventListener("click", () => ctx.onClose?.());
@@ -367,11 +356,17 @@ export function mountCard(root, ctx) {
     /* The first ID that "+ N more" reveals takes the focus from the button it replaces. */
     wrap.append(...shown.map((id, i) => h("span", { class: "link-id", tabIndex: i === SHOWN_LINKS ? -1 : null }, id)));
     if (row.list.length > shown.length) {
-      const more = button(`+ ${row.list.length - shown.length} more`, "link more-links", () => {
-        state.rgi6Open = true;
-        renderOverview();
-        panels.overview.querySelector(".link-id[tabindex]")?.focus();
-      });
+      const more = makeButton(
+        "link more-links",
+        {
+          onClick() {
+            state.rgi6Open = true;
+            renderOverview();
+            panels.overview.querySelector(".link-id[tabindex]")?.focus();
+          },
+        },
+        `+ ${row.list.length - shown.length} more`,
+      );
       wrap.append(more);
     }
     return wrap;
@@ -388,12 +383,18 @@ export function mountCard(root, ctx) {
         factRow(row, ctx, { value: row.list ? renderLinks(row) : undefined, folded: foldable && !open }),
       );
       if (foldable) {
-        const toggle = button(open ? "show less" : "show more", "link show-more", () => {
-          if (open) state.moreOpen.delete(group);
-          else state.moreOpen.add(group);
-          renderOverview();
-          panels.overview.querySelector(`.group-${group} .show-more`)?.focus();
-        });
+        const toggle = makeButton(
+          "link show-more",
+          {
+            onClick() {
+              if (open) state.moreOpen.delete(group);
+              else state.moreOpen.add(group);
+              renderOverview();
+              panels.overview.querySelector(`.group-${group} .show-more`)?.focus();
+            },
+          },
+          open ? "show less" : "show more",
+        );
         body.push(toggle);
       }
       if (group === "submission") {

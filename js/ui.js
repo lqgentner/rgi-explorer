@@ -125,23 +125,45 @@ export function icon(name) {
 }
 
 /**
+ * The page's buttons, built in one place: a button of `className` holding
+ * `children`, which calls `onClick` on a press. `label` names it when its
+ * children are an icon or a sign; with `tip`, the label is its tooltip too,
+ * as on the map's controls. Other `props` go to h().
+ *
+ * @param {string} className
+ * @param {{label?: string, tip?: boolean, onClick?: (event: MouseEvent) => void, [prop: string]: any}} [options]
+ * @param {...any} children
+ */
+export function makeButton(className, { label, tip = false, onClick, ...props } = {}, ...children) {
+  const node = h(
+    "button",
+    { type: "button", class: className, "aria-label": label, title: tip ? label : null, ...props },
+    ...children,
+  );
+  if (onClick) node.addEventListener("click", onClick);
+  return node;
+}
+
+/**
+ * A round button that shows the Lucide icon `glyph`, named `label`.
+ * `className` places and colours it in style.css; the options are makeButton's.
+ *
+ * @param {string} glyph
+ * @param {string} label
+ * @param {string} [className]
+ * @param {Parameters<typeof makeButton>[1]} [options]
+ */
+export const iconButton = (glyph, label, className = "", options = {}) =>
+  makeButton(`icon-button ${className}`.trim(), { label, ...options }, icon(glyph));
+
+/**
  * The round ✕ that closes a surface. `className` places and colours it in
  * style.css; `tour` names it for the tour's ring.
  *
  * @param {{className?: string, label?: string, tour?: string}} [options]
  */
-export function closeButton({ className = "", label = "Close", tour } = {}) {
-  return h(
-    "button",
-    {
-      type: "button",
-      class: `icon-button ${className}`.trim(),
-      "aria-label": label,
-      dataset: tour ? { tour } : undefined,
-    },
-    icon("x"),
-  );
-}
+export const closeButton = ({ className = "", label = "Close", tour } = {}) =>
+  iconButton("x", label, className, { dataset: tour ? { tour } : null });
 
 /** Write `text` to the clipboard; resolves true when it worked, false when the browser refused. */
 export async function copyText(text) {

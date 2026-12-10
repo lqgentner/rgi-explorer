@@ -11,7 +11,7 @@ import {
   afterAnimation,
   closeDialog,
   h,
-  icon,
+  iconButton,
   isDialogOpen,
   modal,
   openDialog,
@@ -242,16 +242,8 @@ function build() {
   closeButton = roundClose({ className: "viewer-close", tour: "viewer-close" });
   /* Not a Tab stop: Chromium would otherwise focus the scroller and ring the whole screen. */
   track = h("div", { class: "viewer-track", tabindex: "-1" });
-  prev = h(
-    "button",
-    { type: "button", class: "icon-button viewer-prev", "aria-label": "Previous image" },
-    icon("chevron-left"),
-  );
-  next = h(
-    "button",
-    { type: "button", class: "icon-button viewer-next", "aria-label": "Next image" },
-    icon("chevron-right"),
-  );
+  prev = iconButton("chevron-left", "Previous image", "viewer-prev");
+  next = iconButton("chevron-right", "Next image", "viewer-next");
   credit = h("div", { class: "viewer-credit" });
   count = h("span", { class: "viewer-count", "aria-hidden": "true" });
   status = h("span", { class: "viewer-status visually-hidden", "aria-live": "polite" });

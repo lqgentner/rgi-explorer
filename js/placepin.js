@@ -7,7 +7,7 @@
  */
 
 import { formatCoord } from "./coords.js";
-import { copyButton, disclosure, h, placeBubble, svg } from "./ui.js";
+import { copyButton, disclosure, h, makeButton, placeBubble, svg } from "./ui.js";
 
 /* Lucide's map-pin, drawn here so its drop and its dot take their own colours. */
 const DROP = "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0";
@@ -28,9 +28,9 @@ const PRESS_SLOP_PX = 4;
  *   show moves the pin to `lonLat`, with the card closed; clear takes it away.
  */
 export function mountPlacePin(map, { onCopy }) {
-  const button = h(
-    "button",
-    { type: "button", class: "place-pin-button", "aria-controls": "place-pin-card" },
+  const button = makeButton(
+    "place-pin-button",
+    { "aria-controls": "place-pin-card" },
     svg(
       "svg",
       { viewBox: "0 0 24 24", "aria-hidden": "true" },

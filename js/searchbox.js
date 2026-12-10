@@ -6,7 +6,7 @@
 
 import { searchPlaces } from "./photon.js";
 import { MIN_QUERY, rankHits, searchCoords, searchGlaciers, searchRegions } from "./search.js";
-import { h, icon, inertAround, PHONE } from "./ui.js";
+import { h, icon, iconButton, inertAround, PHONE } from "./ui.js";
 
 const DEBOUNCE_MS = 250;
 const ICONS = {
@@ -74,23 +74,11 @@ export function mountSearch(root, { onPick, onClear, loadGlacierIndex, regions, 
     dataset: { tour: "search-bar" },
   });
   const list = h("ul", { id: listId, role: "listbox", hidden: true });
-  const closeButton = h(
-    "button",
-    { type: "button", class: "icon-button search-close", "aria-label": "Close", hidden: true },
-    icon("x"),
-  );
+  const closeButton = iconButton("x", "Close", "search-close", { hidden: true });
   /* The full screen search's way back to the map, in the search icon's place. */
-  const backButton = h(
-    "button",
-    { type: "button", class: "icon-button search-back", "aria-label": "Back to the map" },
-    icon("arrow-left"),
-  );
+  const backButton = iconButton("arrow-left", "Back to the map", "search-back");
   /* The full screen search's ✕, in Close's place: it empties the input. */
-  const clearButton = h(
-    "button",
-    { type: "button", class: "icon-button search-clear", "aria-label": "Clear the search" },
-    icon("x"),
-  );
+  const clearButton = iconButton("x", "Clear the search", "search-clear");
   const searchIcon = icon("search");
   searchIcon.classList.add("search-icon");
   let onClose = null;

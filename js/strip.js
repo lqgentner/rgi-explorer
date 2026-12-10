@@ -6,7 +6,7 @@
  * layout; the same elements serve both.
  */
 
-import { h, icon, PHONE } from "./ui.js";
+import { h, iconButton, makeButton, PHONE } from "./ui.js";
 
 /**
  * @typedef {object} StripItem
@@ -25,10 +25,8 @@ import { h, icon, PHONE } from "./ui.js";
  */
 export function mountStrip(photo, { label, onOpen }) {
   const strip = h("div", { class: "strip", role: "group", "aria-label": label });
-  const arrow = (side, text, glyph) =>
-    h("button", { type: "button", class: `icon-button photo-${side}`, "aria-label": text, hidden: true }, icon(glyph));
-  const prev = arrow("prev", "Previous image", "chevron-left");
-  const next = arrow("next", "Next image", "chevron-right");
+  const prev = iconButton("chevron-left", "Previous image", "photo-prev", { hidden: true });
+  const next = iconButton("chevron-right", "Next image", "photo-next", { hidden: true });
   photo.append(strip, prev, next);
 
   /** key -> { tile, button, img, credit, count, item } */
@@ -53,7 +51,7 @@ export function mountStrip(photo, { label, onOpen }) {
   function makeTile(item) {
     const img = h("img", { src: item.src, alt: item.alt });
     img.addEventListener("error", () => tiles.get(item.key)?.item.onError?.());
-    const button = h("button", { type: "button", class: "strip-open" }, img);
+    const button = makeButton("strip-open", {}, img);
     button.addEventListener("click", () => onOpen?.(order.indexOf(item.key), button));
     const credit = item.credit();
     const tile = h("div", { class: "strip-tile", dataset: { key: item.key } }, button, credit);

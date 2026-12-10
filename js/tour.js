@@ -6,7 +6,7 @@
  * page is blocked.
  */
 
-import { closeButton, h, PHONE } from "./ui.js";
+import { closeButton, h, makeButton, PHONE } from "./ui.js";
 
 /* The popover's distance from its target, and from the viewport's edge. */
 const GAP = 12;
@@ -216,11 +216,8 @@ export function mountTour(root, { anchor, panel, onTakeMe, onStep, onEnd }) {
   }
 
   /* At most one filled button per step: its main action. */
-  const button = (label, onClick, { primary = false, disabled = false } = {}) => {
-    const btn = h("button", { type: "button", class: primary ? "btn primary" : "btn", disabled }, label);
-    btn.addEventListener("click", onClick);
-    return btn;
-  };
+  const button = (label, onClick, { primary = false, disabled = false } = {}) =>
+    makeButton(primary ? "btn primary" : "btn", { disabled, onClick }, label);
 
   function buttons() {
     if (step === "done") return [button("Done", () => end(), { primary: true })];

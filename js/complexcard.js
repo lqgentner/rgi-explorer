@@ -8,7 +8,7 @@ import { cardFrame, cardTitle, factGroup, factRow, imageryItem, imageryViewerIte
 import { complexRows, formatArea, regionFullName } from "./columns.js";
 import { regionOfId } from "./state.js";
 import { mountStrip } from "./strip.js";
-import { h } from "./ui.js";
+import { h, makeButton } from "./ui.js";
 import { openViewer } from "./viewer.js";
 
 const AREA_UNIT = "km²";
@@ -93,7 +93,7 @@ export function mountComplexCard(root, ctx) {
         "tr",
         {},
         h("td", { class: "name", title: member.name ?? "" }, member.name ?? ""),
-        h("td", {}, h("button", { type: "button", class: "link" }, member.rgiId)),
+        h("td", {}, makeButton("link", {}, member.rgiId)),
         h("td", { class: "num" }, Number.isFinite(member.area) ? formatArea(member.area) : ""),
       );
       /* The ID's button and the rest of the row open the glacier alike. */
