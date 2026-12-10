@@ -314,6 +314,22 @@ export function modal({ nodes, isOpen, show, hide, onToggle, onEscape, backdrop 
   return api;
 }
 
+/**
+ * modal() for one `<dialog>`, which it opens and closes as a modal dialog.
+ * The other options are modal()'s.
+ *
+ * @param {HTMLDialogElement} dialog
+ * @param {{onToggle?: (open: boolean) => void, onEscape?: () => void, backdrop?: boolean}} [options]
+ */
+export const dialogModal = (dialog, options = {}) =>
+  modal({
+    nodes: [dialog],
+    isOpen: () => isDialogOpen(dialog),
+    show: () => openDialog(dialog),
+    hide: () => closeDialog(dialog),
+    ...options,
+  });
+
 /* The gap between a bubble and what it points at, room for its arrow, in px. */
 const BUBBLE_GAP = 8;
 /* A bubble keeps this far inside its room's edges, in px. */

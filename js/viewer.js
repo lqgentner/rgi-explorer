@@ -9,12 +9,11 @@
 
 import {
   afterAnimation,
-  closeDialog,
+  dialogModal,
   h,
   iconButton,
   isDialogOpen,
   modal,
-  openDialog,
   PHONE,
   closeButton as roundClose,
 } from "./ui.js";
@@ -252,12 +251,7 @@ function build() {
   backdrops = h("div", { class: "viewer-backdrops", "aria-hidden": "true" });
   dialog = h("dialog", { class: "viewer", "aria-label": "Images" }, backdrops, track, dock, closeButton);
   document.body.append(dialog);
-  const node = dialog;
-  surface = modal({
-    nodes: [node],
-    isOpen: () => isDialogOpen(node),
-    show: () => openDialog(node),
-    hide: () => closeDialog(node),
+  surface = dialogModal(dialog, {
     onToggle: (open) => {
       for (const fn of toggleListeners) fn(open);
     },
