@@ -11,7 +11,7 @@
 import { closeButton, dialogModal, externalLink, h, modal } from "./ui.js";
 
 export const OPERATOR = { name: "Luis Gentner", email: "luis.gentner@geo.uzh.ch" };
-export const UPDATED = "7 November 2026";
+const UPDATED = "7 November 2026";
 
 /**
  * @typedef {object} Service

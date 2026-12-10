@@ -191,9 +191,14 @@ export function mountSearch(root, { onPick, onClear, loadGlacierIndex, regions, 
   }
 
   /* Close the full screen search, with the open panel's name back in the input. */
-  function leave() {
+  /* Escape's undo: the open glacier's or complex's name back, or an empty search, which clears its pin. */
+  function putBack() {
     reset(named);
     if (!named) onClear?.();
+  }
+
+  function leave() {
+    putBack();
     setFull(false);
     input.blur();
   }
@@ -318,8 +323,7 @@ export function mountSearch(root, { onPick, onClear, loadGlacierIndex, regions, 
     } else if (event.key === "Enter") {
       pick(hits[active] ?? hits[0]);
     } else if (event.key === "Escape") {
-      reset(named);
-      if (!named) onClear?.();
+      putBack();
     }
   });
   list.addEventListener("click", (event) => {

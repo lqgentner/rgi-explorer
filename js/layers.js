@@ -32,13 +32,13 @@ const PREVIEW_LAND = "#eceff1";
 
 const line = (color, width) => ({ fill: "none", stroke: color, "stroke-width": width });
 /* A region outline's dashes, as on the map but finer, to read at the preview's small size. */
-export const PREVIEW_DASH = 0.7;
+const PREVIEW_DASH = 0.7;
 /*
  * The ice under the glacier previews: a step deeper than the map's fill, which
  * is nearly the land's color. At 48 px the land between two outlet lobes
  * would otherwise pass for ice.
  */
-export const PREVIEW_ICE = "#dcf0fb";
+const PREVIEW_ICE = "#dcf0fb";
 const GLACIER_PAINT = { fill: PREVIEW_ICE, stroke: PALETTE.glacierOutline, "stroke-width": 0.5 };
 /* The glaciers in the regions preview: each a zero-length line, drawn as a dot by its round caps. */
 const DOT = { fill: "none", stroke: PALETTE.glacierOutline, "stroke-width": 1.5 };

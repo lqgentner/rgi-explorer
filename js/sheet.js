@@ -22,7 +22,7 @@ export const LEVELS = ["compact", "middle", "full"];
 /** How much of the photo the compact sheet shows below the band, in px. */
 export const PEEK_PX = 20;
 /** The middle height, as a share of the full one, until the key numbers are laid out. */
-export const MIDDLE_SHARE = 0.65;
+const MIDDLE_SHARE = 0.65;
 /** The share of the key numbers' second row that the middle sheet shows. */
 export const MIDDLE_CUT = 0.5;
 

@@ -3115,7 +3115,7 @@ dialog.usedata {
   color: #20794d;
 }
 
-.usedata code :is(span.dv, span.fl) {
+.usedata code span.dv {
   color: #ad0000;
 }
 
