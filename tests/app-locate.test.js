@@ -203,6 +203,12 @@ test("a refusal and a position not found each show a notice at the button", () =
   assert.equal($("#notice").textContent, "Location access is off for this site.");
   geolocate().fail(3);
   assert.equal($("#notice").textContent, "Your location couldn't be found.");
+  /* The live region only speaks; a dark bubble in the page, off any panel, points at the button. */
+  assert.ok($("#notice").hasAttribute("data-quiet"));
+  const pill = $(".notice-pill");
+  assert.equal(pill.parentElement, document.body);
+  assert.equal(pill.textContent, "Your location couldn't be found.");
+  assert.ok(pill.classList.contains("bubble") && pill.dataset.side);
 });
 
 test("after a refusal MapLibre draws no dot, so a later fix shows no cone and the button does not claim it", () => {

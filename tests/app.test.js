@@ -201,6 +201,8 @@ test("Use this data shows the exact Python snippet", () => {
 });
 
 test("Share copies the page address and says so", async () => {
+  /* The sidebar scrolls, as style.css has it; jsdom reads no stylesheet. */
+  $("#card").style.overflowY = "auto";
   click(button($("#card"), "Share"));
   await waitFor(() => copied.length);
   assert.equal(copied.at(-1), window.location.href);
@@ -208,9 +210,20 @@ test("Share copies the page address and says so", async () => {
   await waitFor(() =>
     [...document.querySelectorAll('[aria-live="polite"]')].some((n) => n.textContent === "Link copied"),
   );
-  /* It points at the button pressed, where the reader is looking. */
-  assert.ok(["above", "below"].includes($("#notice").dataset.side));
-  assert.ok($("#notice").style.top && $("#notice").style.left);
+  /*
+   * It points at the button pressed, where the reader is looking: a pill in
+   * the panel beside it, so a scroll of the panel carries the two together.
+   * The live region only speaks.
+   */
+  const share = button($("#card"), "Share");
+  const pill = share.nextElementSibling;
+  assert.ok(pill.classList.contains("notice-pill"));
+  assert.equal(pill.textContent, "Link copied");
+  assert.equal(pill.getAttribute("aria-hidden"), "true");
+  assert.ok(["above", "below"].includes(pill.dataset.side));
+  assert.ok(pill.style.top && pill.style.left);
+  assert.ok($("#notice").hasAttribute("data-quiet"));
+  $("#card").style.removeProperty("overflow-y");
 });
 
 test("Zoom to fits the glacier again", async () => {

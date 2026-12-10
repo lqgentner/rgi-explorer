@@ -10,6 +10,8 @@
   /* A highlighted row, such as the search's chosen result. */
   --accent-tint: #e3f0f6;
   --red: #cc3311;
+  /* The place pin while its card is open: the red a step darker. */
+  --red-strong: #a82a0e;
   --bar: #4a9ac2;
   /* The tour's ring: the bars' brighter blue, which the map's imagery and the dark accent do not swallow. */
   --ring: #4a9ac2;
@@ -34,6 +36,13 @@
   /* What an image shows until it loads, or when there is none. */
   --image-placeholder: #93a5ae;
   --shadow: 0 1px 3px rgb(60 64 67 / 30%), 0 4px 8px 3px rgb(60 64 67 / 15%);
+  /*
+   * --shadow as a filter, for a shape with an arrow: it follows the arrow too,
+   * where a box-shadow is the box's alone. A drop-shadow's blur is half a
+   * box-shadow's, and it has no spread, so the second layer blurs a little
+   * wider instead.
+   */
+  --drop-shadow: drop-shadow(0 1px 1.5px rgb(60 64 67 / 30%)) drop-shadow(0 4px 5px rgb(60 64 67 / 15%));
   /*
    * Lower-priority surfaces over the map, the phone's help and info buttons,
    * the credits, the welcome and the tour's card, let the map through, frosted. GLACE Viewer darkens the backdrop of
@@ -986,9 +995,10 @@ img.picture-ghost {
 }
 
 /*
- * The pin on a place or coordinates picked in the search, from
- * js/placepin.js: a blue drop with a white dot, its tip on the place. Its card
- * opens above it, with an arrow down to it, and moves with the map.
+ * The pin on a place or coordinates picked in the search, or a panel's point,
+ * from js/placepin.js: a red drop with a white dot, its tip on the place, red
+ * like the selection, as blue is the reader's location. Its card opens above
+ * it, with an arrow down to it, and moves with the map.
  */
 .place-pin {
   z-index: 2;
@@ -1013,7 +1023,7 @@ img.picture-ghost {
 }
 
 .place-pin-button path {
-  fill: var(--accent);
+  fill: var(--red);
   stroke: #fff;
   stroke-width: 1.5;
   stroke-linejoin: round;
@@ -1024,85 +1034,25 @@ img.picture-ghost {
 }
 
 .place-pin-button[aria-expanded="true"] path {
-  fill: var(--accent-strong);
+  fill: var(--red-strong);
 }
 
-/* js/placepin.js sets its left, and the arrow's --arrow-x, in whole pixels. */
+/* A bubble, as the panels' popovers are, in the marker. */
 .place-pin-card {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: max-content;
-  max-width: min(320px, calc(100vw - 16px));
-  padding: 8px 6px 6px;
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.4;
   cursor: auto;
 }
 
-/* Where the map has no room above the pin, the card opens below it. */
-.place-pin-card[data-side="below"] {
-  top: calc(100% + 8px);
-  bottom: auto;
-}
-
-/*
- * The arrow down to the pin. Like the search bar the card has no border, only
- * its shadow, so the arrow is a plain square turned on its corner.
- */
-.place-pin-card::after {
-  position: absolute;
-  bottom: -4px;
-  left: calc(var(--arrow-x, 50%) - 4px);
-  width: 8px;
-  height: 8px;
-  background: var(--surface);
-  content: "";
-  transform: rotate(45deg);
-}
-
-.place-pin-card[data-side="below"]::after {
-  top: -4px;
-  bottom: auto;
-  transform: rotate(225deg);
-}
-
 .place-pin-name {
-  margin: 0 4px 4px;
+  margin: 0 0 2px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.place-pin-copy {
+/* The coordinates, then their copy button. */
+.place-pin-coords {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  text-align: left;
-  cursor: pointer;
-}
-
-.place-pin-copy .icon {
-  flex: none;
-  color: var(--muted);
-}
-
-@media (hover: hover) {
-  .place-pin-copy:hover {
-    background: var(--surface-2);
-  }
+  gap: 8px;
 }
 
 .zoom-control {
@@ -1746,12 +1696,6 @@ img.picture-ghost {
   font-weight: 600;
 }
 
-.inline-icon {
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.15em;
-}
-
 /*
  * On the phone every step sits at the top, under the search and clear of the
  * round buttons on the right, so neither the sheet nor the credits move it.
@@ -2217,6 +2161,13 @@ body:has(#search.fullscreen) .welcome {
   display: block;
 }
 
+/* A named glacier's ID, and its copy button beside it. */
+.card-subtitle > .card-id {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .card-actions {
   display: flex;
   gap: 8px;
@@ -2380,9 +2331,9 @@ table.members .num {
 
 .key-tile .info {
   position: absolute;
-  /* Concentric with the corner: its centre sits on the inner curve's centre (radius less the 1px border), less half the 14px icon. */
-  right: calc(var(--tile-radius) - 1px - 7px);
-  bottom: calc(var(--tile-radius) - 1px - 7px);
+  /* Concentric with the corner: its centre sits on the inner curve's centre (radius less the 1px border), less half the 20px button. */
+  right: calc(var(--tile-radius) - 1px - 10px);
+  bottom: calc(var(--tile-radius) - 1px - 10px);
 }
 
 .key-value {
@@ -2419,11 +2370,30 @@ table.members .num {
 .row > .info {
   grid-column: 3;
   align-self: start;
-  margin: 3px 0 0;
 }
 
-.row > .popover {
-  grid-column: 1 / -1;
+/*
+ * With a mouse, a row's ⓘ and copy button show only on a row under the mouse
+ * or the keyboard's focus, or while the ⓘ's popover is open, and a key tile's
+ * ⓘ alike. The row itself does not light up: it is no button. A touch screen
+ * shows them always.
+ */
+@media (hover: hover) {
+  .row > .info,
+  .row .copy-value,
+  .key-tile .info {
+    opacity: 0;
+  }
+
+  .row:hover > .info,
+  .row:hover .copy-value,
+  .row:focus-within > .info,
+  .row:focus-within .copy-value,
+  .key-tile:hover .info,
+  .key-tile:focus-within .info,
+  .info[aria-expanded="true"] {
+    opacity: 1;
+  }
 }
 
 .row-label {
@@ -2434,80 +2404,114 @@ table.members .num {
   overflow-wrap: anywhere;
 }
 
+/* A value that copies: its text, then the copy button at the column's far end. */
+.row-value.copyable {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /*
- * Popovers from js/ui.js sit over the page, below their button or above it when
- * there is no room. Without anchor positioning the script sets top and left.
- * The 8px gap matches POPOVER_GAP there.
+ * The copy button of a row, a title, an ID or the place pin's card, from
+ * js/ui.js: a muted copy icon, with the ⓘ's box and stroke, a light disc on
+ * hover.
  */
-.popover {
+.copy-value {
+  flex: none;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  line-height: 0;
+  cursor: pointer;
+}
+
+.copy-value .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.5;
+}
+
+@media (hover: hover) {
+  .copy-value:hover {
+    background: var(--surface-2);
+  }
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/*
+ * A bubble, the page's one surface with an arrow: a panel's popover, the
+ * place pin's card, and the dark notice beside a control. It sits beside what
+ * it points at, in the same content, so it moves with it; js/ui.js's
+ * placeBubble sets its place, its side and its arrow's --arrow-x. Like the
+ * search bar it has no border, only its shadow, so its arrow is a plain square
+ * in its colour, turned on its corner, in the 8px gap to what it points at
+ * (BUBBLE_GAP). The shadow is a filter, so it falls from the arrow as from
+ * the box.
+ */
+.bubble {
+  position: absolute;
   width: max-content;
   max-width: min(320px, calc(100vw - 16px));
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 8px;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  filter: var(--drop-shadow);
   color: var(--text);
   font-size: 12px;
   line-height: 1.4;
 }
 
-/*
- * It starts 10px left of its button, so the arrow clears its corner, and 8px
- * off it, so the arrow's tip clears the button. Match POPOVER_SHIFT and POPOVER_GAP.
- */
-.popover[popover] {
-  position: fixed;
-  inset: auto;
-  overflow: visible;
-}
-
-@supports (anchor-name: --a) {
-  .popover[popover] {
-    margin: 8px 0 8px -10px;
-    position-area: bottom span-right;
-    position-try-fallbacks:
-      flip-block,
-      flip-inline,
-      flip-block flip-inline;
-  }
-}
-
-/*
- * A small arrow on the side facing the button, under its centre; js/ui.js sets
- * both. It sits in the padding box, inside the popover's 1px border.
- */
-.popover[data-side]::before {
+.bubble[data-side]::after {
   position: absolute;
-  left: calc(var(--arrow-x, 16px) - 5px);
+  left: calc(var(--arrow-x) - 4px);
   width: 8px;
   height: 8px;
-  border: solid var(--line);
-  border-width: 1px 0 0 1px;
-  background: var(--surface);
+  background: inherit;
   content: "";
-}
-
-.popover[data-side="below"]::before {
-  top: -5px;
   transform: rotate(45deg);
 }
 
-.popover[data-side="above"]::before {
-  bottom: -5px;
-  transform: rotate(225deg);
+.bubble[data-side="above"]::after {
+  bottom: -4px;
 }
 
+.bubble[data-side="below"]::after {
+  top: -4px;
+}
+
+/* A popover sits above what follows its button in the panel. */
+.popover {
+  z-index: 5;
+}
+
+/* The ⓘ: the copy button's box, so the two sit level and light alike, a disc on hover. */
 .info {
-  margin-left: 4px;
-  padding: 0;
+  margin: 0;
+  padding: 3px;
   border: 0;
+  border-radius: 50%;
   background: none;
   color: var(--muted);
   line-height: 0;
   vertical-align: middle;
   cursor: pointer;
+}
+
+@media (hover: hover) {
+  .info:hover {
+    background: var(--surface-2);
+  }
 }
 
 .info .icon {
@@ -2931,7 +2935,11 @@ dialog.viewer::backdrop {
   }
 }
 
-/* Short confirmations such as "Link copied". */
+/*
+ * The live region for short notices, such as "Link copied", and startup
+ * errors: a dark pill at the foot of the screen. A notice about a control only
+ * speaks here, and the dark bubble below shows it beside the control.
+ */
 .notice {
   position: fixed;
   left: 50%;
@@ -2945,32 +2953,23 @@ dialog.viewer::backdrop {
   box-shadow: var(--shadow);
 }
 
-.notice:empty {
+.notice:empty,
+.notice-pill:empty {
   display: none;
 }
 
-/* Beside the control it answers, such as Share: js/app.js sets top and left, and the arrow points at it. */
-.notice[data-side] {
-  bottom: auto;
-  transform: none;
+.notice[data-quiet] {
+  clip-path: inset(50%);
 }
 
-.notice[data-side]::before {
-  position: absolute;
-  left: calc(var(--arrow-x, 50%) - 5px);
-  width: 10px;
-  height: 10px;
-  background: inherit;
-  content: "";
-  transform: rotate(45deg);
-}
-
-.notice[data-side="above"]::before {
-  bottom: -5px;
-}
-
-.notice[data-side="below"]::before {
-  top: -5px;
+/* The notice beside a control, from js/app.js: a bubble in the live region's dark and size. */
+.bubble.notice-pill {
+  z-index: 6;
+  padding: 8px 16px;
+  background: var(--text);
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 /*
@@ -3487,7 +3486,8 @@ dialog.usedata {
     padding-top: 4px;
   }
 
-  #sheet-head .card-title {
+  #sheet-head .card-head > .card-title,
+  #sheet-head .card-title-row {
     padding-right: 40px;
   }
 

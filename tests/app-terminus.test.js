@@ -1,4 +1,4 @@
-/* The card's terminus point pins the map and brings the pin into view when it is out of sight. */
+/* The card's terminus point drops the place pin and brings it into view when it is out of sight. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -27,6 +27,7 @@ test("the terminus point moves the map only when the pin is off screen or under 
   const button = await waitFor(() => terminusButton(document));
   await settle(20);
   const { map } = page;
+  const pin = () => map.markers.find((marker) => marker.element.classList.contains("place-pin"));
   const eases = () => map.calls.filter((call) => call.startsWith("easeTo"));
   /* Draw the terminus at a screen point, on the near side of the globe. */
   const drawAt = (x, y) => {
@@ -38,13 +39,15 @@ test("the terminus point moves the map only when the pin is off screen or under 
   drawAt(700, 400);
   map.calls.length = 0;
   button.click();
-  assert.deepEqual(map.getSource("pin").data.geometry.coordinates, TERMINUS);
+  assert.deepEqual(pin().lngLat, TERMINUS);
+  assert.equal(pin().map, map);
+  assert.equal(pin().element.querySelector(".place-pin-button").getAttribute("aria-label"), "Pin: Terminus point");
   assert.deepEqual(eases(), [], "a pin in view leaves the map where it is");
 
   drawAt(200, 400);
   map.calls.length = 0;
   button.click();
-  assert.deepEqual(map.getSource("pin").data.geometry.coordinates, TERMINUS);
+  assert.deepEqual(pin().lngLat, TERMINUS);
   const [ease] = eases();
   assert.ok(ease, "a pin under the card moves the map");
   const options = JSON.parse(ease.slice("easeTo ".length));

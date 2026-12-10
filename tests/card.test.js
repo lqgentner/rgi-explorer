@@ -370,13 +370,70 @@ test("show more in another group reveals that group's rows only", async () => {
   }
 });
 
-test("the terminus and complex rows call onAction", async () => {
+test("the point and complex rows call onAction", async () => {
   const { root, card, calls } = setup();
   await card.open({ rgiId: IDS[0], row: 0 });
+  click(rowOfLabel(root, "Central point").querySelector("button.link"));
   click(rowOfLabel(root, "Terminus point").querySelector("button.link"));
   click(rowOfLabel(root, "Glacier complex").querySelector("button.link"));
-  assert.equal(calls[0][1].type, "pin");
-  assert.deepEqual(calls[1][1], { type: "complex", id: "RGI2000-v7.0-C-11-01323" });
+  assert.deepEqual(
+    calls.map(([, a]) => [a.type, a.name]),
+    [
+      ["pin", "Central point"],
+      ["pin", "Terminus point"],
+      ["complex", undefined],
+    ],
+  );
+  assert.deepEqual(calls[2][1], { type: "complex", id: "RGI2000-v7.0-C-11-01323" });
+});
+
+test("the points, the IDs and the header's RGI ID copy through onCopy", async () => {
+  const copies = [];
+  const { root, card } = setup({ onCopy: (text, button) => copies.push([text, button]) });
+  await card.open({ rgiId: IDS[0], row: 0 });
+  const copyOf = (label) => rowOfLabel(root, label).querySelector(".copy-value");
+  for (const label of ["Central point", "Terminus point", "Glacier complex", "GLIMS ID"]) click(copyOf(label));
+  click(root.querySelector(".card-id .copy-value"));
+  assert.deepEqual(
+    copies.map(([copied]) => copied),
+    ["46.4804° N, 7.9724° E", "46.3983° N, 8.0241° E", "RGI2000-v7.0-C-11-01323", "G008032E46504N", IDS[0]],
+  );
+  assert.equal(copies[4][1], root.querySelector(".card-id .copy-value"), "the notice sits at the pressed button");
+  assert.equal(copyOf("Region"), null, "a row with nothing to copy has no button");
+  assert.equal(copyOf("GLIMS ID").getAttribute("aria-label"), "Copy GLIMS ID: G008032E46504N");
+  assert.equal(rowOfLabel(root, "GLIMS ID").querySelector(".row-value").textContent, "G008032E46504N");
+  assert.equal(root.querySelectorAll(".card-head .copy-value").length, 1, "a named glacier's title copies nothing");
+});
+
+test("with a mouse a row shows its ⓘ and copy, and a tile its ⓘ, only under the mouse, the focus or an open popover", () => {
+  const css = fs.readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  const hover = /@media \(hover: hover\) \{\n {2}\.row > \.info,[\s\S]*?\n\}/.exec(css)?.[0] ?? "";
+  assert.match(hover, /\.row > \.info,\s*\.row \.copy-value,\s*\.key-tile \.info \{\s*opacity: 0;/);
+  for (const shown of [
+    ".row:hover > .info",
+    ".row:focus-within .copy-value",
+    '.info[aria-expanded="true"]',
+    ".key-tile:hover .info",
+    ".key-tile:focus-within .info",
+  ])
+    assert.ok(hover.includes(shown), shown);
+  assert.doesNotMatch(css, /\.row(:hover)?::before/, "the row itself does not light up: it is no button");
+  const rule = (sel) => new RegExp(`\\n${sel}\\s*{([^}]*)}`).exec(css)?.[1] ?? "";
+  for (const sel of ["\\.info", "\\.copy-value"]) {
+    assert.match(rule(sel), /padding: 3px;/, sel);
+    assert.match(rule(sel), /border-radius: 50%;/, `${sel}: a disc, which stays inside a tile's rounded corner`);
+  }
+  assert.match(rule("\\.copy-value \\.icon"), /stroke-width: 1\.5;/, "the copy icon takes the ⓘ's stroke");
+});
+
+test("an unnamed glacier's title is its ID, and copies it", async () => {
+  const copies = [];
+  const { root, card } = setup({ onCopy: (text) => copies.push(text) });
+  card.open({ rgiId: IDS[1], props: { rgi_id: IDS[1] } });
+  assert.equal(text(root, ".card-title"), IDS[1]);
+  assert.equal(root.querySelector(".card-id"), null);
+  click(root.querySelector(".card-title-row .copy-value"));
+  assert.deepEqual(copies, [IDS[1]]);
 });
 
 test("the card column rises above the status line and the search above the card", () => {
@@ -450,7 +507,7 @@ test("the buttons take the outer radius, the tiles and table the tile radius, an
     assert.match(rule(sel), /border-radius:\s*var\(--tile-radius\)/, sel);
   const info = rule("\\.key-tile \\.info");
   for (const side of ["right", "bottom"])
-    assert.match(info, new RegExp(`${side}:\\s*calc\\(var\\(--tile-radius\\) - 1px - 7px\\)`), side);
+    assert.match(info, new RegExp(`${side}:\\s*calc\\(var\\(--tile-radius\\) - 1px - 10px\\)`), side);
 });
 
 test("the search and the layer control sit outside the card container", () => {

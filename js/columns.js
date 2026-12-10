@@ -196,6 +196,19 @@ function cellValue(entry, props, columns, regions) {
 }
 
 /**
+ * A point row's press and copy: the press pins the point, named by its row's
+ * label, and the copy takes it as shown. Nothing for another row.
+ */
+function pointOf(entry, props) {
+  if (entry.format !== "coord") return {};
+  const [lat, lon] = [props[entry.column], props[entry.with[0]]];
+  return {
+    action: { type: "pin", lonlat: [lon, lat], name: entry.label },
+    copy: { text: formatCoord(lat, lon), label: entry.label.toLowerCase() },
+  };
+}
+
+/**
  * The Overview rows by group, in display order. Rows without a value are left
  * out, except in the key numbers, which show "—".
  */
@@ -214,8 +227,12 @@ export function overviewRows(props, columns, regions) {
       description: columns.get(entry.column)?.description ?? "",
     };
     if (entry.more) row.more = true;
-    if (entry.column === "termlat") row.action = { type: "pin", lonlat: [props.termlon, props.termlat] };
-    if (entry.column === "complex_id") row.action = { type: "complex", id: props.complex_id };
+    Object.assign(row, pointOf(entry, props));
+    if (entry.column === "complex_id") {
+      row.action = { type: "complex", id: props.complex_id };
+      row.copy = { text: String(props.complex_id), label: "complex ID" };
+    }
+    if (entry.column === "glims_id") row.copy = { text: String(props.glims_id), label: "GLIMS ID" };
     if (entry.column === "glims_id" && !missing(props.anlys_id)) row.link = GLIMS_INFO + props.anlys_id;
     if (entry.column === "rgi6_links") row.list = props.rgi6_links.map((l) => l.rgi6_id);
     groups.find((g) => g.group === entry.group).rows.push(row);
@@ -226,7 +243,8 @@ export function overviewRows(props, columns, regions) {
 /**
  * The complex panel's rows, grouped as the glacier card's overview: what RGI
  * publishes for the complex, and the number of its glaciers. As there, a key
- * number without a value shows "—" and other rows without one are left out.
+ * number without a value shows "—", other rows without one are left out, and
+ * the central point pins and copies.
  */
 export function complexRows(props, columns, regions) {
   const groups = ["key", "location"].map((group) => ({ group, rows: [] }));
@@ -242,7 +260,12 @@ export function complexRows(props, columns, regions) {
       if (entry.group !== "key") continue;
       value = "—";
     }
-    const row = { label: entry.label, value, description: columns.get(entry.column)?.description ?? "" };
+    const row = {
+      label: entry.label,
+      value,
+      description: columns.get(entry.column)?.description ?? "",
+      ...pointOf(entry, props),
+    };
     groups.find((g) => g.group === entry.group).rows.push(row);
   }
   return groups;

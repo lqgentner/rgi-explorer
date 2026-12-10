@@ -125,12 +125,9 @@ test("a glacier opening moves step 1 on by itself", () => {
   assert.ok(!button("Skip").classList.contains("primary"));
 });
 
-test("the card step's ? is the info icon, not a character", () => {
+test("the card step asks to scroll the card, which moves the step on", () => {
   toCard();
-  const p = popup().querySelector("p");
-  assert.ok(p.querySelector('svg.inline-icon use[href$="#circle-question-mark"]'));
-  assert.equal(text(), "Its area, elevations and hypsometry. Tap a  to see what a value means.");
-  assert.ok(!text().includes("?"));
+  assert.equal(text(), "Scroll to explore what the RGI records about it: its area, elevations and hypsometry.");
 });
 
 test("an interaction turns Skip into a filled Next, which leads to Use this data", () => {
@@ -168,16 +165,16 @@ test("a complex panel gets its own title and text", () => {
   panelKind = "complex";
   toCard();
   assert.equal(title(), "The complex panel");
-  assert.ok(text().startsWith("Its area and its glaciers."));
+  assert.ok(text().endsWith("about it: its area and its glaciers."));
 });
 
 test("on the phone step 2 asks to swipe up, and follows the breakpoint", () => {
   toCard();
   page.setPhone(true);
-  assert.ok(text().startsWith("Swipe up to see its area, elevations and hypsometry."));
+  assert.equal(text(), "Swipe up to explore what the RGI records about it: its area, elevations and hypsometry.");
   assert.deepEqual(ringed(), ["phone-panel"]);
   page.setPhone(false);
-  assert.ok(text().startsWith("Its area, elevations and hypsometry."));
+  assert.ok(text().startsWith("Scroll to explore"));
   assert.deepEqual(ringed(), ["panel"]);
 });
 
