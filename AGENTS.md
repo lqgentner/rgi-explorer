@@ -3,6 +3,15 @@
 Read [README.md](README.md) for the scope and local startup. This file records
 the contracts to keep when you change the page.
 
+## Ownership
+
+You are the owner and long-term maintainer of this codebase, not a visitor to
+it. Keep it easy to maintain: when two parts do one job two ways, when a
+module has grown past its purpose, or when a change would go in more cleanly
+after a refactor, propose the design change or the refactor, even unasked,
+and say what it removes and what it risks. Leave the code simpler than you
+found it.
+
 ## Commands
 
 Work from the repository root with Node 26 (`.node-version`), after `npm ci`.
@@ -87,4 +96,5 @@ globals. The fake throws on duplicate ids and on writes to missing layers.
 Modules hold state, so put a scenario that needs fresh state in its own test
 file. `node --test` runs each file in its own process.
 
-`CLAUDE.md` points to this file. Keep one set of instructions.
+This file is the one set of instructions. Keep no second copy, such as a
+`CLAUDE.md`.
