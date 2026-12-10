@@ -36,7 +36,7 @@ test("on the phone the card step asks to swipe up, raising the sheet counts, and
   click(button($(".tour"), "Take me to a glacier"));
   await waitFor(() => $(".tour") && title() === "The glacier card");
   assert.deepEqual(ringed(), [$("#sheet")]);
-  assert.ok(text().startsWith("Swipe up to see its area, elevations and hypsometry."));
+  assert.equal(text(), "Swipe up to explore what the RGI records about it: its area, elevations and hypsometry.");
   assert.ok(button($(".tour"), "Skip"));
 
   click($("#sheet-handle"));
@@ -101,11 +101,11 @@ test("across the breakpoint the card step swaps its text and ring", async () => 
   click(button($(".tour"), "Take me to a glacier"));
   await waitFor(() => $(".tour") && title() === "The glacier card");
   assert.deepEqual(ringed(), [$("#card")]);
-  assert.ok(text().startsWith("Its area, elevations and hypsometry."));
+  assert.ok(text().startsWith("Scroll to explore"));
   assert.equal($(".help-btn").parentElement, $("#controls"));
   page.setPhone(true);
   assert.deepEqual(ringed(), [$("#sheet")]);
-  assert.ok(text().startsWith("Swipe up to see"));
+  assert.ok(text().startsWith("Swipe up to explore"));
   assert.equal($(".help-btn").parentElement, $("#status"));
 });
 

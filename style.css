@@ -1696,12 +1696,6 @@ img.picture-ghost {
   font-weight: 600;
 }
 
-.inline-icon {
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.15em;
-}
-
 /*
  * On the phone every step sits at the top, under the search and clear of the
  * round buttons on the right, so neither the sheet nor the credits move it.

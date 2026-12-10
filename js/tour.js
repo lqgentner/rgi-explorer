@@ -6,7 +6,7 @@
  * page is blocked.
  */
 
-import { closeButton, h, icon, PHONE } from "./ui.js";
+import { closeButton, h, PHONE } from "./ui.js";
 
 /* The popover's distance from its target, and from the viewport's edge. */
 const GAP = 12;
@@ -14,7 +14,7 @@ const MARGIN = 8;
 
 const PANEL_SIDES = ["right", "above", "below"];
 const COUNTED = 4;
-/* `[?]` in a text is the info buttons' icon; `**…**` sets a control's name in bold. */
+/* `**…**` in a text sets a control's name in bold. */
 const STEPS = {
   find: {
     n: 1,
@@ -54,7 +54,7 @@ const STEPS = {
   },
   done: { title: "You're all set.", text: "Have fun exploring the glaciers on your own.", dock: "controls" },
 };
-/* Step 2 names what is open, and on the phone first asks to raise the sheet. */
+/* Step 2 names what is open and asks to scroll it, or on the phone to raise the sheet: either moves the step on. */
 const CARD = {
   glacier: { title: "The glacier card", what: "its area, elevations and hypsometry" },
   complex: { title: "The complex panel", what: "its area and its glaciers" },
@@ -63,25 +63,15 @@ const COVER_TEXT = "Close to continue the tour";
 /* The anchor of the close button that continues the tour, by what covers it. */
 const COVER_CLOSE = { useData: "useDataClose", viewer: "viewerClose", layers: "layersClose" };
 
-function cardText(kind) {
-  const { what } = CARD[kind];
-  const lead = PHONE.matches ? `Swipe up to see ${what}.` : `${what[0].toUpperCase()}${what.slice(1)}.`;
-  return `${lead} Tap a [?] to see what a value means.`;
-}
+const cardText = (kind) =>
+  `${PHONE.matches ? "Swipe up" : "Scroll"} to explore what the RGI records about it: ${CARD[kind].what}.`;
 
-/** A step's text as nodes, with each `[?]` drawn as the info icon and each `**…**` in bold. */
-function textNodes(text) {
-  return text
-    .split(/(\[\?\]|\*\*[^*]+\*\*)/)
+/** A step's text as nodes, with each `**…**` in bold. */
+const textNodes = (text) =>
+  text
+    .split(/(\*\*[^*]+\*\*)/)
     .filter(Boolean)
-    .map((part) => {
-      if (part.startsWith("**")) return h("strong", {}, part.slice(2, -2));
-      if (part !== "[?]") return part;
-      const glyph = icon("circle-question-mark");
-      glyph.classList.add("inline-icon");
-      return glyph;
-    });
-}
+    .map((part) => (part.startsWith("**") ? h("strong", {}, part.slice(2, -2)) : part));
 
 const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
 
