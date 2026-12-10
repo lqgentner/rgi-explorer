@@ -60,6 +60,8 @@ function setup(over = {}) {
     onShare: () => calls.push("share"),
     onUseData: (target) => calls.push(["use", target]),
     onOpenGlacier: (id) => calls.push(["glacier", id]),
+    onAction: (action) => calls.push(["action", action]),
+    onCopy: (text) => calls.push(["copy", text]),
     ...over,
   });
   return { root, card, calls };
@@ -121,6 +123,23 @@ test("the panel shows the ID, the region, the area, the rows and the members", a
   assert.ok(root.querySelector(".members-scroll table.members"));
   assert.ok(root.querySelector("img.photo-crop"));
   assert.doesNotMatch(root.textContent, /Loading…|null|undefined/);
+});
+
+test("the central point pins and copies, and the title copies the complex's ID", async () => {
+  const { root, card, calls } = setup();
+  await card.open(ID);
+  await settle();
+  const central = [...root.querySelectorAll(".row")].find(
+    (row) => row.querySelector(".row-label").firstChild.textContent === "Central point",
+  );
+  click(central.querySelector("button.link"));
+  click(central.querySelector(".copy-value"));
+  click(root.querySelector(".card-title-row .copy-value"));
+  assert.deepEqual(calls, [
+    ["action", { type: "pin", lonlat: [7.97, 46.48], name: "Central point" }],
+    ["copy", "46.4800° N, 7.9700° E"],
+    ["copy", ID],
+  ]);
 });
 
 test("clicking a member opens that glacier", async () => {

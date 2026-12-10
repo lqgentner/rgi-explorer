@@ -14,7 +14,7 @@ import { CARD_COLUMNS, readRow } from "./parquet.js";
 import { commonsThumb, esriCrop, findCropSource } from "./photo.js";
 import { regionOfId } from "./state.js";
 import { mountStrip } from "./strip.js";
-import { closeButton, externalLink, h, icon, joined, PHONE, popover, tablist } from "./ui.js";
+import { closeButton, copyButton, externalLink, h, icon, joined, PHONE, popover, tablist } from "./ui.js";
 import { openViewer } from "./viewer.js";
 
 const TABS = [
@@ -34,6 +34,24 @@ function button(label, className, onClick, glyph) {
   const node = h("button", { type: "button", class: className }, ...(glyph ? [icon(glyph)] : []), label);
   node.addEventListener("click", onClick);
   return node;
+}
+
+/** A row's value, and its copy button at the far end when the row has one. */
+export function rowValue(row, value, onCopy) {
+  if (!row.copy) return h("div", { class: "row-value" }, value);
+  return h(
+    "div",
+    { class: "row-value copyable" },
+    h("span", {}, value),
+    copyButton(row.copy.text, row.copy.label, onCopy),
+  );
+}
+
+/** The panel's title, and a button that copies `id`, named `label`, when the title is that ID. */
+export function cardTitle(text, id, label, onCopy) {
+  const title = h("h2", { class: "card-title" }, text);
+  if (text !== id) return title;
+  return h("div", { class: "card-title-row" }, title, copyButton(id, label, onCopy));
 }
 
 /** An info button about `label` and the popover it toggles, holding `content`; none without content. */
@@ -236,6 +254,8 @@ function photoViewerItem(photo, alt) {
  * close button, the header and the actions go there and the rest in
  * `ctx.sheet`, as cardFrame says.
  * `ctx.onTitle(title)` hears the title each time the header draws.
+ * `ctx.onAction(action)` hears a press on a point or the complex, and
+ * `ctx.onCopy(text, button)` one on a copy button.
  * `ctx.parquet` gives the glaciers file: `rowOf(rgiId)` a glacier's row, and
  * `open()` the file's handle once it is open.
  */
@@ -298,8 +318,13 @@ export function mountCard(root, ctx) {
     const kind = ["Glacier", region].filter(Boolean).join(" · ");
     ctx.onTitle?.(name ?? rgiId);
     head.replaceChildren(
-      h("h2", { class: "card-title" }, name ?? rgiId),
-      h("p", { class: "card-subtitle" }, h("span", {}, kind), name ? h("span", {}, rgiId) : null),
+      cardTitle(name ?? rgiId, rgiId, "RGI ID", ctx.onCopy),
+      h(
+        "p",
+        { class: "card-subtitle" },
+        h("span", {}, kind),
+        name ? h("span", { class: "card-id" }, rgiId, copyButton(rgiId, "RGI ID", ctx.onCopy)) : null,
+      ),
     );
   }
 
@@ -338,7 +363,7 @@ export function mountCard(root, ctx) {
       "div",
       { class: row.more ? "row more" : "row", hidden: Boolean(row.more && folded) },
       h("div", { class: "row-label" }, row.label),
-      h("div", { class: "row-value" }, renderValue(row)),
+      rowValue(row, renderValue(row), ctx.onCopy),
       info,
       popover,
     );

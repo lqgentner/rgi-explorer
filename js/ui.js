@@ -154,6 +154,21 @@ export async function copyText(text) {
 }
 
 /**
+ * A button that copies `text`, named for `label`: a muted copy icon, in the
+ * panels and in the place pin's card. `onCopy(text, button)` copies it and
+ * says so.
+ */
+export function copyButton(text, label, onCopy) {
+  const node = h(
+    "button",
+    { type: "button", class: "copy-value", "aria-label": `Copy ${label}: ${text}`, title: "Copy" },
+    icon("copy"),
+  );
+  node.addEventListener("click", () => onCopy?.(text, node));
+  return node;
+}
+
+/**
  * A row of tabs: a role=tablist whose one selected tab is the only Tab stop,
  * with the arrow keys, Home and End moving between them. `onPick(id, focus)`
  * hears the reader choose a tab, by click (`focus` false) or by key (true);
@@ -277,27 +292,66 @@ export function modal({ nodes, isOpen, show, hide, onToggle, onEscape, backdrop 
   return api;
 }
 
-/* Native popovers light-dismiss; anchor positioning keeps one beside its button. */
-const POPOVERS = typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
-const ANCHORS = globalThis.CSS?.supports?.("anchor-name: --a") ?? false;
-/*
- * The gap between a button and its popover, and how far the popover starts
- * left of the button, in pixels. Match .popover in style.css.
- */
-const POPOVER_GAP = 8;
-const POPOVER_SHIFT = 10;
-/* The arrow keeps this far from the popover's sides, clear of its rounded corners. */
+/* The gap between a bubble and what it points at, room for its arrow, in px. */
+const BUBBLE_GAP = 8;
+/* A bubble keeps this far inside its room's edges, in px. */
+const BUBBLE_EDGE = 8;
+/* The arrow keeps this far from the bubble's sides, clear of its rounded corners. */
 const ARROW_INSET = 12;
-let anchors = 0;
 
-/** Place a popover under its button's left edge, or above it when there is no room below. */
-function place(node, button) {
-  const at = button.getBoundingClientRect();
-  const { width, height } = node.getBoundingClientRect();
-  const below = at.bottom + POPOVER_GAP;
-  const top = below + height <= window.innerHeight ? below : Math.max(0, at.top - POPOVER_GAP - height);
-  const left = Math.max(8, Math.min(at.left - POPOVER_SHIFT, window.innerWidth - width - 8));
-  Object.assign(node.style, { top: `${top}px`, left: `${left}px` });
+/**
+ * Place `bubble`, a .bubble from style.css, beside `target` on its `prefer`
+ * side, "above" or "below", or on the other where `room` has no space there.
+ * It centres on the target, on whole pixels so its text and edges stay sharp,
+ * and keeps inside `room` sideways; its arrow points at the target's middle.
+ * The rects are the viewport's; `bubble` is set against its containing block.
+ *
+ * @param {HTMLElement} bubble
+ * @param {{left: number, right: number, top: number, bottom: number}} room
+ */
+export function placeBubble(bubble, target, room, prefer = "below") {
+  bubble.style.left = "0px";
+  bubble.style.top = "0px";
+  const origin = bubble.getBoundingClientRect();
+  const at = target.getBoundingClientRect();
+  const { width, height } = origin;
+  const middle = at.left + at.width / 2;
+  const left = Math.round(
+    Math.max(room.left + BUBBLE_EDGE, Math.min(middle - width / 2, room.right - BUBBLE_EDGE - width)),
+  );
+  const fits = {
+    above: at.top - BUBBLE_GAP - height >= room.top + BUBBLE_EDGE,
+    below: at.bottom + BUBBLE_GAP + height <= room.bottom - BUBBLE_EDGE,
+  };
+  const side =
+    fits[prefer] || !fits[prefer === "above" ? "below" : "above"] ? prefer : prefer === "above" ? "below" : "above";
+  const top = Math.round(side === "above" ? at.top - BUBBLE_GAP - height : at.bottom + BUBBLE_GAP);
+  bubble.style.left = `${left - origin.left}px`;
+  bubble.style.top = `${top - origin.top}px`;
+  bubble.dataset.side = side;
+  bubble.style.setProperty("--arrow-x", `${Math.max(ARROW_INSET, Math.min(middle - left, width - ARROW_INSET))}px`);
+}
+
+/** The nearest ancestor of `node` that scrolls up and down, whether it has more to show or not; or null. */
+export function scrollerOf(node) {
+  for (let at = node.parentElement; at; at = at.parentElement) {
+    if (["auto", "scroll"].includes(window.getComputedStyle(at).overflowY)) return at;
+  }
+  return null;
+}
+
+/**
+ * The box a bubble beside `node` keeps inside: the visible part of the panel
+ * that scrolls it, short of its scrollbar, so it stays over the sidebar and
+ * off the map; with no such panel, the window.
+ */
+export function roomOf(node) {
+  const at = scrollerOf(node);
+  if (!at) return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+  const box = at.getBoundingClientRect();
+  const left = box.left + at.clientLeft;
+  const top = box.top + at.clientTop;
+  return { left, top, right: left + at.clientWidth, bottom: top + at.clientHeight };
 }
 
 /** A flick that ends a scroll the page makes carries it on for its speed times this, in ms. */
@@ -341,137 +395,50 @@ export function glide(scroller, velocity) {
   if (Math.abs(velocity) > GLIDE_MIN) scroller.scrollBy?.({ top: velocity * GLIDE_MS, behavior: "smooth" });
 }
 
-/* The nearest ancestor of `node` that scrolls vertically, or null. */
-function scrollerOf(node) {
-  for (let at = node.parentElement; at; at = at.parentElement) {
-    const { overflowY } = window.getComputedStyle(at);
-    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
-  }
-  return null;
-}
-
-/*
- * An open popover lies in the top layer, so a scroll that starts on it would
- * reach only the page, which does not scroll. A wheel or a vertical drag on
- * it scrolls the panel under its button instead, until `signal` aborts. A
- * drag that a handler nearer the target took, such as the phone's sheet, or
- * that the browser scrolls itself, is left to them: the window hears it last.
- */
-function passScroll(node, button, signal) {
-  let drag = null;
-  node.addEventListener(
-    "wheel",
-    (event) => {
-      const scroller = scrollerOf(button);
-      if (!scroller || event.ctrlKey) return;
-      event.preventDefault();
-      scroller.scrollBy({ top: event.deltaY * [1, 16, scroller.clientHeight][event.deltaMode] });
-    },
-    { passive: false, signal },
-  );
-  node.addEventListener(
-    "touchstart",
-    (event) => {
-      const [{ clientX, clientY }] = event.touches;
-      drag = event.touches.length === 1 ? { x: clientX, y: clientY, axis: null, speed: dragSpeed() } : null;
-    },
-    { passive: true, signal },
-  );
-  window.addEventListener(
-    "touchmove",
-    (event) => {
-      if (!drag || event.touches.length !== 1) return;
-      if (event.defaultPrevented || !event.cancelable) {
-        drag = null;
-        return;
-      }
-      const [{ clientX, clientY }] = event.touches;
-      if (!drag.axis) {
-        drag.axis = lockAxis(clientX - drag.x, clientY - drag.y);
-        if (!drag.axis) return;
-        drag.scroller = scrollerOf(button);
-        if (drag.axis !== "y" || !drag.scroller) {
-          drag = null;
-          return;
-        }
-      }
-      event.preventDefault();
-      drag.scroller.scrollTop += drag.y - clientY;
-      drag.y = clientY;
-      drag.speed.add(clientY, event.timeStamp);
-    },
-    { passive: false, signal },
-  );
-  const end = (event) => {
-    const { speed, scroller } = drag ?? {};
-    drag = null;
-    if (scroller) glide(scroller, speed.speed(event.timeStamp));
-  };
-  window.addEventListener("touchend", end, { signal });
-  window.addEventListener("touchcancel", () => (drag = null), { signal });
-}
-
-/** Point the popover's arrow at its button, from whichever side it opened on. */
-function aim(node, button) {
-  const at = button.getBoundingClientRect();
-  const box = node.getBoundingClientRect();
-  const x = Math.max(ARROW_INSET, Math.min(at.left + at.width / 2 - box.left, box.width - ARROW_INSET));
-  node.dataset.side = box.top >= at.top ? "below" : "above";
-  node.style.setProperty("--arrow-x", `${x}px`);
-}
+/* The open popover's close, so opening another closes it, as the page has one open at a time. */
+let closeOpen = null;
 
 /**
- * A popover that `button` toggles, holding `children`. It opens below the
- * button, or above when there is no room, over the page rather than in its
- * flow, and a click elsewhere or Escape closes it. Insert it anywhere.
+ * A popover that `button` toggles, holding `children`: a bubble, as the place
+ * pin's card is. It opens below the button, or above when there is no room,
+ * within the width of the panel that holds the button. Insert it beside the
+ * button: it sits in the panel's content, so a scroll moves it with the
+ * button, as the browser scrolls the rest, with no script to follow. A press
+ * elsewhere or Escape closes it.
  */
 export function popover(button, className, ...children) {
-  const node = h("div", { class: `popover ${className}` }, ...children);
+  const node = h("div", { class: `bubble popover ${className}`, hidden: true }, ...children);
   button.setAttribute("aria-expanded", "false");
-  if (!POPOVERS) {
+  const place = () => placeBubble(node, button, roomOf(button));
+  const outside = (event) => {
+    if (!node.contains(event.target) && !button.contains(event.target)) close();
+  };
+  const onEscape = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    const inside = node.contains(document.activeElement);
+    close();
+    if (inside) button.focus();
+  };
+  function close() {
+    if (node.hidden) return;
     node.hidden = true;
-    button.addEventListener("click", () => {
-      node.hidden = !node.hidden;
-      button.setAttribute("aria-expanded", String(!node.hidden));
-    });
-    return node;
+    button.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("keydown", onEscape);
+    window.removeEventListener("resize", place);
+    if (closeOpen === close) closeOpen = null;
   }
-  node.popover = "auto";
-  button.popoverTargetElement = node;
-  if (ANCHORS) {
-    anchors += 1;
-    const name = `--popover-${anchors}`;
-    button.style.setProperty("anchor-name", name);
-    node.style.setProperty("position-anchor", name);
-  }
-  /*
-   * Without anchors the popover cannot follow a scroll, so a scroll closes it
-   * while it is open. With them a scroll can flip it, so the arrow follows.
-   */
-  let scrolling = null;
-  node.addEventListener("toggle", (event) => {
-    const open = event.newState === "open";
-    button.setAttribute("aria-expanded", String(open));
-    scrolling?.abort();
-    if (!open) return;
-    scrolling = new AbortController();
-    const { signal } = scrolling;
-    passScroll(node, button, signal);
-    if (!ANCHORS) {
-      place(node, button);
-      aim(node, button);
-      window.addEventListener("scroll", () => node.hidePopover(), { capture: true, once: true, signal });
-      return;
-    }
-    aim(node, button);
-    let frame = 0;
-    const follow = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => aim(node, button));
-    };
-    window.addEventListener("scroll", follow, { capture: true, passive: true, signal });
-    window.addEventListener("resize", follow, { signal });
-    signal.addEventListener("abort", () => cancelAnimationFrame(frame));
+  button.addEventListener("click", () => {
+    if (!node.hidden) return close();
+    closeOpen?.();
+    closeOpen = close;
+    node.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    place();
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", onEscape);
+    window.addEventListener("resize", place);
   });
   return node;
 }

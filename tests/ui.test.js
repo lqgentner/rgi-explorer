@@ -257,3 +257,77 @@ test("afterAnimation waits for the animation to end or be cancelled, and runs at
   node.dispatchEvent(new window.Event("animationend"));
   assert.deepEqual(calls, ["none", "end", "cancel"], "each once, whichever comes first");
 });
+
+test("placeBubble centres a bubble on its target, keeps it inside the room, and flips where there is no space", () => {
+  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const bubble = ui.h("div");
+  /* The bubble is 100 x 40 px; with left and top 0 it sits at its containing block's origin, here (0, 0). */
+  bubble.getBoundingClientRect = () => rect(0, 0, 100, 40);
+  const room = { left: 0, right: 400, top: 0, bottom: 600 };
+  const place = (target, prefer) => {
+    ui.placeBubble(bubble, { getBoundingClientRect: () => target }, room, prefer);
+    return [bubble.style.left, bubble.style.top, bubble.dataset.side, bubble.style.getPropertyValue("--arrow-x")];
+  };
+  assert.deepEqual(place(rect(190, 300, 20, 20)), ["150px", "328px", "below", "50px"], "centred, 8px below");
+  assert.deepEqual(place(rect(190, 300, 20, 20), "above"), ["150px", "252px", "above", "50px"]);
+  assert.deepEqual(place(rect(380, 300, 20, 20)), ["292px", "328px", "below", "88px"], "kept 8px inside the room");
+  assert.deepEqual(place(rect(0, 300, 20, 20)), ["8px", "328px", "below", "12px"], "the arrow clears the corner");
+  assert.deepEqual(place(rect(190, 560, 20, 20)), ["150px", "512px", "above", "50px"], "no space below");
+  assert.deepEqual(place(rect(190, 10, 20, 20), "above"), ["150px", "38px", "below", "50px"], "no space above");
+});
+
+test("a popover sits beside its button in the panel, opens one at a time, and a press elsewhere or Escape closes it", () => {
+  const { document } = window;
+  const click = (node) => node.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  const press = (node) => node.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+  const pressEscape = () =>
+    document.activeElement.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+  const panel = ui.h("div", { style: { overflowY: "auto" } });
+  const pair = (text) => {
+    const button = ui.h("button", { type: "button" });
+    const node = ui.popover(button, "info-popover", ui.h("a", { href: "#" }, text));
+    panel.append(button, node);
+    return { button, node };
+  };
+  const a = pair("A");
+  const b = pair("B");
+  document.body.append(panel);
+  assert.equal(a.node.hidden, true);
+  assert.equal(a.node.popover, undefined, "no top layer: the panel's scroll carries it with no script");
+  assert.equal(a.node.parentElement, panel);
+
+  click(a.button);
+  assert.equal(a.node.hidden, false);
+  assert.equal(a.button.getAttribute("aria-expanded"), "true");
+  assert.ok(a.node.dataset.side, "placed beside its button");
+  click(b.button);
+  assert.equal(a.node.hidden, true, "one open at a time");
+  assert.equal(a.button.getAttribute("aria-expanded"), "false");
+  assert.equal(b.node.hidden, false);
+
+  press(b.node);
+  assert.equal(b.node.hidden, false, "a press inside keeps it");
+  press(document.body);
+  assert.equal(b.node.hidden, true, "a press elsewhere closes it");
+
+  click(b.button);
+  b.node.querySelector("a").focus();
+  pressEscape();
+  assert.equal(b.node.hidden, true);
+  assert.equal(document.activeElement, b.button, "Escape from inside gives the button the focus");
+  click(b.button);
+  click(b.button);
+  assert.equal(b.node.hidden, true, "its button closes it again");
+  panel.remove();
+});
+
+test("the bubble is the page's one surface with an arrow, which takes its colour and its shadow", () => {
+  const css = fs.readFileSync(path.join(REPO, "style.css"), "utf8");
+  const rule = (sel) => new RegExp(`\\n${sel} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+  assert.match(rule("\\.bubble"), /filter: var\(--drop-shadow\);/, "a filter, so the shadow falls from the arrow too");
+  assert.doesNotMatch(rule("\\.bubble"), /box-shadow/);
+  assert.match(rule("\\.bubble\\[data-side\\]::after"), /background: inherit;/, "a dark bubble's arrow is dark");
+  assert.equal(css.match(/rotate\(45deg\)/g).length, 1, "one arrow rule");
+});

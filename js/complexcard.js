@@ -4,7 +4,16 @@
  * place; one of the two is open at a time.
  */
 
-import { cardFrame, imageryItem, imageryViewerItem, infoButton, keyGrid, placeholder } from "./card.js";
+import {
+  cardFrame,
+  cardTitle,
+  imageryItem,
+  imageryViewerItem,
+  infoButton,
+  keyGrid,
+  placeholder,
+  rowValue,
+} from "./card.js";
 import { complexRows, formatArea, GROUP_TITLES, regionFullName } from "./columns.js";
 import { regionOfId } from "./state.js";
 import { mountStrip } from "./strip.js";
@@ -20,7 +29,8 @@ const READ_FAILED = "The complex could not be read.";
  * unknown; `ctx.members(props)` resolves with `{ rgiId, name, area }` for each
  * glacier, largest first. On the phone, with `ctx.band`, the close button,
  * the header and the actions go there and the rest in `ctx.sheet`, as
- * cardFrame says.
+ * cardFrame says. `ctx.onAction(action)` hears a press on the central point,
+ * and `ctx.onCopy(text, button)` one on a copy button.
  */
 export function mountComplexCard(root, ctx) {
   let current = null;
@@ -58,7 +68,7 @@ export function mountComplexCard(root, ctx) {
     const region = regionFullName(ctx.regions, code);
     ctx.onTitle?.(current.id);
     head.replaceChildren(
-      h("h2", { class: "card-title" }, current.id),
+      cardTitle(current.id, current.id, "complex ID", ctx.onCopy),
       h("p", { class: "card-subtitle" }, ["Complex", region].filter(Boolean).join(" · ")),
     );
   }
@@ -69,13 +79,20 @@ export function mountComplexCard(root, ctx) {
       facts.replaceChildren(h("p", { class: "muted" }, state === "loading" ? "Loading…" : READ_FAILED));
       return;
     }
+    /* The central point pins the map, as in the glacier card. */
+    const value = (r) => {
+      if (!r.action) return r.value;
+      const node = h("button", { type: "button", class: "link" }, r.value);
+      node.addEventListener("click", () => ctx.onAction?.(r.action));
+      return node;
+    };
     const row = (r) => {
       const [info, popover] = infoButton(r.label, r.description);
       return h(
         "div",
         { class: "row" },
         h("div", { class: "row-label" }, r.label),
-        h("div", { class: "row-value" }, r.value),
+        rowValue(r, value(r), ctx.onCopy),
         info,
         popover,
       );

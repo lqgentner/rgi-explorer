@@ -21,7 +21,7 @@ import { initSheet, onLevel, popupPadding, setSheetLevel } from "./sheet.js";
 import { parseState, writeState } from "./state.js";
 import { mountStatus } from "./status.js";
 import { mountTour } from "./tour.js";
-import { copyText, el, PHONE, scrollbarWidth } from "./ui.js";
+import { copyText, el, h, PHONE, placeBubble, roomOf, scrollbarWidth, scrollerOf } from "./ui.js";
 import { mountUseData } from "./usedata.js";
 import { onViewerToggle } from "./viewer.js";
 import { mountHelp, mountWelcome, welcomeTitle } from "./welcome.js";
@@ -52,8 +52,6 @@ const IF_NEEDED = "if-needed";
 const DESKTOP_CROP = { size: [816, 560], top: 144 };
 const PHONE_CROP = { size: [720, 360], top: 0 };
 const NOTICE_MS = 2000;
-/* The gap between a control and the notice that points at it, in px. */
-const NOTICE_GAP = 8;
 const REGION_COLUMNS = ["level", "o1region", "o2region", "full_name", "bbox"];
 const FACT_COLUMNS = ["bbox", "glims_id", "cenlon", "cenlat"];
 const COMPLEX_COLUMNS = [
@@ -390,31 +388,32 @@ function wire(catalog, rgiMap, regionsRead, controls) {
   for (const name of early.layers) rgiMap.setToggle(name, state.layers.has(name));
 
   const notice = el("notice");
+  /* What a notice beside a control shows: a dark bubble, which the live region speaks for. */
+  const pill = h("div", { class: "bubble notice-pill", "aria-hidden": "true" });
   let noticeTimer = null;
   /*
-   * A short notice in the polite live region, a dark pill. With `at` it sits
-   * above that control, or below it at the top of the screen, and points at
-   * it: the reader is looking there, not at the page's edge.
+   * A short notice in the polite live region. Without `at` the region shows it
+   * at the foot of the screen. With `at` it only speaks, and a dark bubble
+   * points at that control instead, above it or below it at the top of the
+   * screen: the reader is looking there, not at the page's edge. Beside a
+   * control in a scrolling panel, such as Share or a copy button, the bubble
+   * goes into the panel's content, so a scroll carries the two together, as it
+   * does a popover; elsewhere, as at the map's buttons, into the page.
    */
   const announce = (text, at) => {
     notice.textContent = text;
-    notice.removeAttribute("data-side");
-    notice.style.removeProperty("top");
-    notice.style.removeProperty("left");
+    notice.toggleAttribute("data-quiet", Boolean(at));
+    pill.remove();
     if (at) {
-      const box = at.getBoundingClientRect();
-      const { width, height } = notice.getBoundingClientRect();
-      const middle = box.left + box.width / 2;
-      const left = Math.max(8, Math.min(middle - width / 2, window.innerWidth - width - 8));
-      const above = box.top - NOTICE_GAP - height >= 0;
-      notice.dataset.side = above ? "above" : "below";
-      notice.style.top = `${above ? box.top - NOTICE_GAP - height : box.bottom + NOTICE_GAP}px`;
-      notice.style.left = `${left}px`;
-      notice.style.setProperty("--arrow-x", `${middle - left}px`);
+      pill.textContent = text;
+      if (scrollerOf(at)) at.after(pill);
+      else document.body.append(pill);
+      placeBubble(pill, at, roomOf(at), "above");
     }
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => {
       notice.textContent = "";
+      pill.remove();
     }, NOTICE_MS);
   };
 
@@ -577,12 +576,17 @@ function wire(catalog, rgiMap, regionsRead, controls) {
   };
   rgiMap.setCover(padding);
   const fitTo = (bbox) => rgiMap.fitBbox(bbox, padding());
-  /* The pin on a place or coordinates picked in the search, until the next pick, an open panel or an emptied search. */
-  const placePin = mountPlacePin(map, {
-    async onCopy(text, button) {
-      if (await copyText(text)) announce("Copied", button);
-    },
-  });
+  /* Copy `text` and say so beside `button`: the pin's card and the panels' copy buttons. */
+  async function copy(text, button) {
+    if (await copyText(text)) announce("Copied", button);
+  }
+  /*
+   * The pin on a place or coordinates picked in the search, until the next
+   * pick, an open panel or an emptied search; or on a panel's point, until
+   * that panel closes. `panelPin` says which.
+   */
+  const placePin = mountPlacePin(map, { onCopy: copy });
+  let panelPin = false;
   /* MapLibre draws the dot and moves the camera; the page says only why there is no position. */
   const { locate } = controls;
   late.onLocate = () => {
@@ -680,11 +684,18 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     el("sheet").hidden = !on;
   }
 
+  /** Take away the pin on a panel's point, and leave one the search placed. */
+  function clearPanelPin() {
+    if (panelPin) placePin.clear();
+    panelPin = false;
+  }
+
   function closeGlacier() {
     shown = null;
     fitting = null;
     state.glacier = null;
     save();
+    clearPanelPin();
     rgiMap.select(null);
     search.setClosable(null);
     search.clear();
@@ -701,9 +712,10 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     else if (shownComplex) fitComplexLater(shownComplex, ALWAYS);
   }
 
-  /* Pin the terminus, and bring it to the middle of the open map if it is off screen or under a panel. */
-  function pinTerminus(lonLat) {
-    rgiMap.pin(lonLat);
+  /* Pin a panel's point, named `name`, and bring it to the middle of the open map if it is off screen or under a panel. */
+  function pinPoint(lonLat, name) {
+    placePin.show({ lonLat, name });
+    panelPin = true;
     const room = padding();
     if (rgiMap.inView(lonLat, room)) return;
     rgiMap.centerOn(lonLat, room);
@@ -711,6 +723,11 @@ function wire(catalog, rgiMap, regionsRead, controls) {
 
   async function share(button) {
     if (await copyText(location.href)) announce("Link copied", button);
+  }
+
+  function onAction(action) {
+    if (action.type === "pin") pinPoint(action.lonlat, action.name);
+    else if (action.type === "complex") openComplex(action.id, IF_NEEDED);
   }
 
   const card = mountCard(cardRoot, {
@@ -740,10 +757,8 @@ function wire(catalog, rgiMap, regionsRead, controls) {
       });
     },
     onInteract: used,
-    onAction(action) {
-      if (action.type === "pin") pinTerminus(action.lonlat);
-      else if (action.type === "complex") openComplex(action.id, IF_NEEDED);
-    },
+    onAction,
+    onCopy: copy,
   });
 
   const complexCard = mountComplexCard(cardRoot, {
@@ -764,6 +779,8 @@ function wire(catalog, rgiMap, regionsRead, controls) {
       useData.open(target);
     },
     onOpenGlacier: (rgiId) => openGlacier({ rgiId }, IF_NEEDED),
+    onAction,
+    onCopy: copy,
     onTitle(title) {
       if (shownComplex) search.setText(title);
     },
@@ -818,6 +835,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     shownComplex = null;
     state.complex = null;
     save();
+    clearPanelPin();
     rgiMap.selectComplex(null);
     search.setClosable(null);
     search.clear();
@@ -840,7 +858,6 @@ function wire(catalog, rgiMap, regionsRead, controls) {
     shown = glacier;
     state.glacier = glacier.rgiId;
     save();
-    rgiMap.pin(null);
     placePin.clear();
     rgiMap.select(glacier.rgiId);
     glaciers.factsOf(glacier).then(
@@ -871,6 +888,7 @@ function wire(catalog, rgiMap, regionsRead, controls) {
   const search = mountSearch(el("search"), {
     onPick(hit) {
       placePin.clear();
+      panelPin = false;
       if (hit.kind === "glacier") {
         openGlacier({ rgiId: hit.rgiId, row: hit.row }, IF_NEEDED, { level: "middle" });
       } else if (hit.kind === "complex") {

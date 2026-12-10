@@ -1,6 +1,7 @@
 /*
- * The pin on a place or coordinates picked in the search: where it goes, its
- * card and the copies it makes, and what takes it away. The tests run in order
+ * The pin on a place or coordinates picked in the search, or on a panel's
+ * point: where it goes, its card and the copies it makes, and what takes it
+ * away. The tests run in order
  * on one page.
  */
 
@@ -82,21 +83,28 @@ test("a picked place gets a pin at its point, with its card closed", async () =>
   assert.equal(card().hidden, true);
 });
 
-test("a press on the pin opens its card, whose forms copy on a press", async () => {
+test("a press on the pin opens its card, with the coordinates as the panels show them and a copy button", async () => {
   click(pinButton());
   assert.equal(card().hidden, false);
   assert.equal(pinButton().getAttribute("aria-expanded"), "true");
+  assert.ok(card().classList.contains("bubble"), "the card looks as a panel's popover does");
   assert.equal(card().querySelector(".place-pin-name").textContent, "Zermatt");
-  const forms = [...card().querySelectorAll(".place-pin-copy")];
-  assert.deepEqual(
-    forms.map((form) => form.textContent),
-    ["46.02070, 7.74910", `46°01'14.5"N 7°44'56.8"E`],
-  );
-  click(forms[0]);
-  click(forms[1]);
+  assert.equal(card().querySelector(".place-pin-coords").textContent, "46.0207° N, 7.7491° E");
+  click(card().querySelector(".place-pin-coords span"));
+  assert.deepEqual(copied, [], "the text itself copies nothing");
+  click(card().querySelector(".copy-value"));
   await settle();
-  assert.deepEqual(copied, ["46.02070, 7.74910", `46°01'14.5"N 7°44'56.8"E`]);
+  assert.deepEqual(copied, ["46.0207° N, 7.7491° E"]);
   assert.equal($("#notice").textContent, "Copied");
+});
+
+test("a press off the map closes the card, as a popover's light dismiss does", () => {
+  assert.equal(card().hidden, false);
+  $("#search input").dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
+  assert.equal(card().hidden, true);
+  click(pinButton());
+  map.getContainer().dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
+  assert.equal(card().hidden, false, "a press on the map may be a drag, and leaves it to the map's click");
 });
 
 test("a press on the card does not reach the map", () => {
@@ -128,7 +136,7 @@ test("Escape closes the card and gives the pin the focus", () => {
   document.body.append(pin().element);
   if (card().hidden) click(pinButton());
   assert.equal(card().hidden, false);
-  const form = card().querySelector(".place-pin-copy");
+  const form = card().querySelector(".copy-value");
   form.focus();
   form.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   assert.equal(card().hidden, true);
@@ -167,10 +175,7 @@ test("coordinates are pinned without asking Photon", async () => {
   assert.equal(pinButton().getAttribute("aria-label"), "Pin: 52.8000° S, 73.1000° W");
   click(pinButton());
   assert.equal(card().querySelector(".place-pin-name").textContent, "Coordinates");
-  assert.deepEqual(
-    [...card().querySelectorAll(".place-pin-copy")].map((form) => form.textContent),
-    ["-52.80000, -73.10000", `52°48'00.0"S 73°06'00.0"W`],
-  );
+  assert.equal(card().querySelector(".place-pin-coords").textContent, "52.8000° S, 73.1000° W");
 });
 
 test("emptying the search takes the pin away", async () => {
@@ -197,4 +202,54 @@ test("an opened glacier takes the pin away", async () => {
   await settle();
   assert.equal($("#card").hidden, false);
   assert.equal(pin().map, null);
+});
+
+const rowOf = (label) =>
+  [...document.querySelectorAll("#card .row")].find(
+    (row) => row.querySelector(".row-label").firstChild.textContent === label,
+  );
+
+test("the card's central point drops the same pin, named for the point", async () => {
+  const button = await waitFor(() => rowOf("Central point")?.querySelector("button.link"));
+  click(button);
+  assert.equal(pin().map, map);
+  assert.equal(map.markers.filter((marker) => marker.element.classList.contains("place-pin")).length, 1);
+  assert.deepEqual(pin().lngLat, [7.972367555085556, 46.480362]);
+  assert.equal(pinButton().getAttribute("aria-label"), "Pin: Central point");
+  click(pinButton());
+  assert.equal(card().querySelector(".place-pin-name").textContent, "Central point");
+});
+
+test("a copy button in the card copies its value and says so", async () => {
+  copied.length = 0;
+  click(rowOf("GLIMS ID").querySelector(".copy-value"));
+  await settle();
+  assert.deepEqual(copied, ["G008032E46504N"]);
+  assert.equal($("#notice").textContent, "Copied");
+});
+
+test("closing the glacier takes its point's pin away", () => {
+  map.rendered = [];
+  map.fire("click", { point: { x: 5, y: 5 } });
+  assert.equal($("#card .card").hidden, true);
+  assert.equal(pin().map, null);
+});
+
+test("a place picked while a glacier is open keeps its pin when the glacier closes", async () => {
+  map.rendered = [
+    {
+      layer: { id: "glaciers-fill" },
+      properties: { rgi_id: ALETSCH, display_name: "Grosser Aletsch Gletscher", o1region: "11" },
+    },
+  ];
+  map.fire("click", { point: { x: 700, y: 400 } });
+  await settle();
+  click(await waitFor(() => rowOf("Terminus point")?.querySelector("button.link")));
+  await pick("zermatt", "Zermatt");
+  assert.equal(pinButton().getAttribute("aria-label"), "Pin: Zermatt");
+  assert.equal($("#card .card").hidden, false, "a place pick leaves the glacier open");
+  map.rendered = [];
+  map.fire("click", { point: { x: 5, y: 5 } });
+  assert.equal($("#card .card").hidden, true);
+  assert.equal(pin().map, map, "the search's pin stays");
 });

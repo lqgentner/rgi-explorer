@@ -157,7 +157,27 @@ test("location shows codes with names and the points", () => {
   assert.equal(row(ALETSCH, "location", "Subregion").value, "11-01 · Alps");
   assert.equal(row(ALETSCH, "location", "Central point").value, "46.4804° N, 7.9724° E");
   const terminus = row(ALETSCH, "location", "Terminus point");
-  assert.deepEqual(terminus.action, { type: "pin", lonlat: [ALETSCH.termlon, ALETSCH.termlat] });
+  assert.deepEqual(terminus.action, {
+    type: "pin",
+    lonlat: [ALETSCH.termlon, ALETSCH.termlat],
+    name: "Terminus point",
+  });
+});
+
+test("both points pin as their row is named and copy as shown", () => {
+  const central = row(ALETSCH, "location", "Central point");
+  assert.deepEqual(central.action, { type: "pin", lonlat: [ALETSCH.cenlon, ALETSCH.cenlat], name: "Central point" });
+  assert.deepEqual(central.copy, { text: "46.4804° N, 7.9724° E", label: "central point" });
+  assert.equal(row(ALETSCH, "location", "Terminus point").copy.text, "46.3983° N, 8.0241° E");
+  assert.equal(row(ALETSCH, "location", "Region").copy, undefined, "other rows copy nothing");
+});
+
+test("the complex and GLIMS IDs copy as shown", () => {
+  assert.deepEqual(row(ALETSCH, "outline", "Glacier complex").copy, {
+    text: "RGI2000-v7.0-C-11-01323",
+    label: "complex ID",
+  });
+  assert.deepEqual(row(ALETSCH, "outline", "GLIMS ID").copy, { text: "G008032E46504N", label: "GLIMS ID" });
 });
 
 test("outline links the complex and the GLIMS page", () => {

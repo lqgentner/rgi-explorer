@@ -1,4 +1,4 @@
-/* The map: base maps, the RGI layers, the selection and the terminus pin. */
+/* The map: base maps, the RGI layers and the selection. */
 
 import { forgetfulCache } from "./archive.js";
 import { fetchJson } from "./catalog.js";
@@ -521,17 +521,6 @@ function buildStyle(liberty, rgi, state) {
       },
       paint: { "text-color": SELECTION_RED, "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
     },
-    {
-      id: "terminus-pin",
-      type: "circle",
-      source: "pin",
-      paint: {
-        "circle-radius": 6,
-        "circle-color": SELECTION_RED,
-        "circle-stroke-color": "#ffffff",
-        "circle-stroke-width": 2,
-      },
-    },
   ];
 
   return {
@@ -546,7 +535,6 @@ function buildStyle(liberty, rgi, state) {
       ...rgi.sources,
       esri: { type: "raster", tiles: [IMAGERY_TILES], tileSize: 256 },
       world: { type: "geojson", data: WORLD },
-      pin: { type: "geojson", data: EMPTY },
       "selection-point": { type: "geojson", data: EMPTY },
     },
     layers: [
@@ -1052,7 +1040,6 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       for (const id of SELECTION) show(id, on);
       picked = on ? [rgiId] : null;
       showOverlays();
-      if (!on) api.pin(null);
     },
 
     /**
@@ -1099,18 +1086,6 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
               geometry: { type: "Point", coordinates: [cenlon, cenlat] },
             }
           : null,
-      );
-    },
-
-    pin(lonLat) {
-      /** @type {import("maplibre-gl").GeoJSONSource} */ (map.getSource("pin")).setData(
-        lonLat
-          ? {
-              type: "Feature",
-              properties: {},
-              geometry: { type: "Point", coordinates: lonLat },
-            }
-          : EMPTY,
       );
     },
 

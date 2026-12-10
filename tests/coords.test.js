@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { formatCoord, formatDecimal, formatDms, parseCoords } from "../js/coords.js";
+import { formatCoord, parseCoords } from "../js/coords.js";
 
 const AT = { lat: -52.8, lon: -73.1 };
 const near = (actual, expected) =>
@@ -91,31 +91,16 @@ test("text that is no pair of coordinates names none", () => {
   }
 });
 
-test("both copied forms read back", () => {
+test("the shown and copied form reads back", () => {
   for (const [lat, lon] of [
     [-52.8, -73.1],
     [46.480362, 7.972367],
     [89.99999, -179.99999],
     [0, 0],
   ]) {
-    const back = parseCoords(formatDecimal(lat, lon));
-    near(back, { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) });
-    const dms = parseCoords(formatDms(lat, lon));
-    assert.ok(Math.abs(dms.lat - lat) < 0.05 / 3600 && Math.abs(dms.lon - lon) < 0.05 / 3600, formatDms(lat, lon));
+    const back = parseCoords(formatCoord(lat, lon));
+    near(back, { lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) });
   }
-});
-
-test("decimal degrees to five places, without a minus on zero", () => {
-  assert.equal(formatDecimal(-52.8, -73.1), "-52.80000, -73.10000");
-  assert.equal(formatDecimal(-0.000001, 7), "0.00000, 7.00000");
-  assert.equal(formatDecimal(1, -0.000001), "1.00000, 0.00000");
-});
-
-test("degrees, minutes and seconds to a tenth, carried when they round up", () => {
-  assert.equal(formatDms(-52.8, -73.1), `52°48'00.0"S 73°06'00.0"W`);
-  assert.equal(formatDms(46.480362, 7.972367), `46°28'49.3"N 7°58'20.5"E`);
-  assert.equal(formatDms(45.99999999, 0), `46°00'00.0"N 0°00'00.0"E`);
-  assert.equal(formatDms(-0.000001, -0.000001), `0°00'00.0"N 0°00'00.0"E`);
 });
 
 test("the card's form: four decimals and a hemisphere", () => {

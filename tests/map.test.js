@@ -429,18 +429,13 @@ test("setBase keeps the selection and the toggles", async () => {
   assert.deepEqual(map.getLayer("selection-outline").filter, ["==", ["get", "rgi_id"], rgiId]);
 });
 
-test("select(null) hides the selection and clears the pin", async () => {
+test("select(null) hides the selection", async () => {
   const { rgiMap, map } = await build();
   rgiMap.select(rgiId);
-  rgiMap.pin([10, 20]);
-  assert.deepEqual(map.getSource("pin").data.geometry.coordinates, [10, 20]);
-  assert.equal(map.getLayer("terminus-pin").paint["circle-color"], "#cc3311");
-
   rgiMap.select(null);
   for (const id of ["selection-dim", "selection-fill", "selection-outline", "selection-dot"]) {
     assert.equal(map.layout(id).visibility, "none", id);
   }
-  assert.deepEqual(map.getSource("pin").data.features, []);
 });
 
 /*
