@@ -25,9 +25,15 @@ const SELECTION_RED = "#cc3311";
 const LOCATE_TIMEOUT_MS = 10000;
 /* How long the locate button waits before it gives up: the timeout, and time to answer the browser's prompt. */
 const LOCATE_WAIT_MS = 30000;
+/* The standard map dims under a grey veil and lifts the selection out of it by drawing its fill again above. */
 const DIM_GREY = "#5f6368";
-/* Imagery has no fill to lift a selection out of the dimming, so it does not dim. */
-const DIM_OPACITY = { standard: 0.15, imagery: 0 };
+const DIM_OPACITY = 0.15;
+/*
+ * Imagery has no fill to draw again, so its dimming goes under it: the imagery
+ * is multiplied onto this grey, with the selection lifted out in white, which
+ * leaves the selection's imagery as it is.
+ */
+const IMAGERY_DIM = "#999999";
 /* Red dashes over solid white, wider than OUTLINE_WIDTH and DIVIDE_WIDTH so that they cover them. */
 const SELECTION_WIDTH = ["interpolate", ["linear"], ["zoom"], 0, 2.2, 8, 1.8, 10, 2.4, 12, 2.5];
 const SELECTION_UNDER = { "line-color": "#ffffff" };
@@ -384,6 +390,20 @@ function buildStyle(liberty, rgi, state) {
     source: "esri",
     layout: { visibility: visibility(state.base === "imagery") },
   };
+  /* What the imagery is multiplied onto while a selection shows (see IMAGERY_DIM). */
+  const lift = { "fill-color": "#ffffff" };
+  const imageryDim = [
+    { id: "imagery-dim", type: "fill", source: "world", layout: NONE, paint: { "fill-color": IMAGERY_DIM } },
+    { id: "imagery-lift", type: "fill", source: "data", "source-layer": "glaciers", layout: NONE, paint: { ...lift } },
+    {
+      id: "imagery-lift-complex",
+      type: "fill",
+      source: "data",
+      "source-layer": "complexes",
+      layout: NONE,
+      paint: { ...lift },
+    },
+  ];
 
   const basePaint = BASE_PAINT[state.base] ?? BASE_PAINT.standard;
   const selectionWidth = { "line-width": SELECTION_WIDTH };
@@ -403,7 +423,7 @@ function buildStyle(liberty, rgi, state) {
       type: "fill",
       source: "world",
       layout: NONE,
-      paint: { "fill-color": DIM_GREY, "fill-opacity": DIM_OPACITY[state.base] ?? DIM_OPACITY.standard },
+      paint: { "fill-color": DIM_GREY, "fill-opacity": DIM_OPACITY },
     },
     {
       id: "selection-fill",
@@ -539,6 +559,7 @@ function buildStyle(liberty, rgi, state) {
     },
     layers: [
       ...base.slice(0, cut),
+      ...imageryDim,
       esri,
       ...rgiLayers.filter((layer) => !isSymbol(layer)),
       ...base.slice(cut),
@@ -837,14 +858,7 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
   const rgiToggles = rgi.layers.map((layer) => [layer.id, toggleOf(layer)]).filter(([, n]) => n);
   /** @type {(id: string) => ExpressionSpecification} */
   const idFilter = (id) => ["==", ["get", "rgi_id"], id];
-  const SELECTION = [
-    "selection-dim",
-    "selection-fill",
-    "selection-under",
-    "selection-outline",
-    "selection-dot",
-    "selection-label",
-  ];
+  const SELECTION = ["selection-fill", "selection-under", "selection-outline", "selection-dot", "selection-label"];
   const COMPLEX = [
     "complex-fill",
     "complex-members",
@@ -854,6 +868,18 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
     "complex-dot",
   ];
   const show = (id, on) => map.setLayoutProperty(id, "visibility", visibility(on));
+  /* The base map shown, and what the dimming lifts out: "glacier", "complex" or null for no dimming. */
+  let shownBase = state.base;
+  let lifted = null;
+  const showDim = () => {
+    const imagery = shownBase === "imagery";
+    show("selection-dim", !imagery && lifted !== null);
+    show("imagery-dim", imagery && lifted !== null);
+    show("imagery-lift", imagery && lifted === "glacier");
+    show("imagery-lift-complex", imagery && lifted === "complex");
+    /* Multiplying draws the imagery off screen and copies what lies below it every frame, so only while it dims. */
+    map.setPaintProperty("esri", "raster-layer-blend", imagery && lifted !== null ? "multiply" : "normal");
+  };
   /* The toggles that are on, and the glaciers whose centerlines the selection draws again. */
   const toggles = new Set(state.layers);
   let picked = null;
@@ -1051,6 +1077,7 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
     },
 
     setBase(base) {
+      shownBase = base;
       show("esri", base === "imagery");
       for (const id of covered) show(id, base !== "imagery");
       if (background) {
@@ -1073,8 +1100,7 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
           map.setPaintProperty(id, /** @type {Parameters<typeof map.setPaintProperty>[1]} */ (key), value);
         }
       }
-      /* The selections redraw the glacier fill above the dimming. */
-      map.setPaintProperty("selection-dim", "fill-opacity", DIM_OPACITY[base]);
+      showDim();
       map.setSky(sky(base));
       map.setPaintProperty("selection-fill", "fill-opacity", paint["glaciers-fill"]["fill-opacity"]);
       map.setPaintProperty("complex-fill", "fill-opacity", paint["glaciers-fill"]["fill-opacity"]);
@@ -1092,6 +1118,7 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       if (rgiId !== pointId) setPoint(null);
       if (on) {
         map.setFilter("selection-fill", idFilter(rgiId));
+        map.setFilter("imagery-lift", idFilter(rgiId));
         map.setFilter("selection-under", idFilter(rgiId));
         map.setFilter("selection-outline", idFilter(rgiId));
         map.setFilter("selection-dot", ["all", POINTS, idFilter(rgiId)]);
@@ -1099,6 +1126,8 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       }
       for (const id of COMPLEX) show(id, false);
       for (const id of SELECTION) show(id, on);
+      lifted = on ? "glacier" : null;
+      showDim();
       picked = on ? [rgiId] : null;
       showOverlays();
     },
@@ -1112,13 +1141,16 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
       if (complexId !== pointId) setPoint(null);
       if (on) {
         map.setFilter("complex-fill", idFilter(complexId));
+        map.setFilter("imagery-lift-complex", idFilter(complexId));
         map.setFilter("complex-members", ["==", ["get", "complex_id"], complexId]);
         map.setFilter("complex-under", idFilter(complexId));
         map.setFilter("complex-outline", idFilter(complexId));
         map.setFilter("complex-dot", ["all", POINTS, idFilter(complexId)]);
       }
-      for (const id of SELECTION) show(id, on && id === "selection-dim");
+      for (const id of SELECTION) show(id, false);
       for (const id of COMPLEX) show(id, on);
+      lifted = on ? "complex" : null;
+      showDim();
       picked = on ? glacierIds : null;
       showOverlays();
     },
