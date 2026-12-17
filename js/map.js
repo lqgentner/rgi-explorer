@@ -25,15 +25,15 @@ const SELECTION_RED = "#cc3311";
 const LOCATE_TIMEOUT_MS = 10000;
 /* How long the locate button waits before it gives up: the timeout, and time to answer the browser's prompt. */
 const LOCATE_WAIT_MS = 30000;
-/* The standard map dims under a grey veil and lifts the selection out of it by drawing its fill again above. */
-const DIM_GREY = "#5f6368";
-const DIM_OPACITY = 0.15;
 /*
- * Imagery has no fill to draw again, so its dimming goes under it: the imagery
- * screens onto this grey, a haze of 15% white, with the selection cut out in
- * black, which leaves the selection's imagery as it is.
+ * A selection dims the rest of the map under a veil of this opacity: grey on
+ * the light standard map, whose selection draws its fill again above it, and
+ * white on the darker imagery. Imagery has no fill to draw again, so its veil
+ * goes under it: the imagery screens onto a grey of the veil's opacity, with
+ * the selection cut out in black, which leaves the selection's imagery as it is.
  */
-const IMAGERY_DIM = "#262626";
+const DIM_OPACITY = { standard: 0.15, imagery: 0.2 };
+const DIM_GREY = "#5f6368";
 /* Red dashes over solid white, wider than OUTLINE_WIDTH and DIVIDE_WIDTH so that they cover them. */
 const SELECTION_WIDTH = ["interpolate", ["linear"], ["zoom"], 0, 2.2, 8, 1.8, 10, 2.4, 12, 2.5];
 const SELECTION_UNDER = { "line-color": "#ffffff" };
@@ -390,10 +390,17 @@ function buildStyle(liberty, rgi, state) {
     source: "esri",
     layout: { visibility: visibility(state.base === "imagery") },
   };
-  /* What the imagery screens onto while a selection shows (see IMAGERY_DIM). */
+  /* What the imagery screens onto while a selection shows (see DIM_OPACITY). */
+  const grey = Math.round(255 * DIM_OPACITY.imagery);
   const lift = { "fill-color": "#000000" };
   const imageryDim = [
-    { id: "imagery-dim", type: "fill", source: "world", layout: NONE, paint: { "fill-color": IMAGERY_DIM } },
+    {
+      id: "imagery-dim",
+      type: "fill",
+      source: "world",
+      layout: NONE,
+      paint: { "fill-color": `rgb(${grey}, ${grey}, ${grey})` },
+    },
     { id: "imagery-lift", type: "fill", source: "data", "source-layer": "glaciers", layout: NONE, paint: { ...lift } },
     {
       id: "imagery-lift-complex",
@@ -423,7 +430,7 @@ function buildStyle(liberty, rgi, state) {
       type: "fill",
       source: "world",
       layout: NONE,
-      paint: { "fill-color": DIM_GREY, "fill-opacity": DIM_OPACITY },
+      paint: { "fill-color": DIM_GREY, "fill-opacity": DIM_OPACITY.standard },
     },
     {
       id: "selection-fill",

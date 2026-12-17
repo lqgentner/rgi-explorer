@@ -587,6 +587,9 @@ test("over imagery a selection dims the map from below: the imagery screens onto
     assert.ok(map.indexOf(id) < map.indexOf("esri"), `${id} lies under the imagery`);
   }
   assert.ok(map.indexOf("imagery-dim") < map.indexOf("imagery-lift"));
+  /* Screening onto grey g veils the imagery in white at opacity g, as strong as the standard map's veil or stronger. */
+  const [grey] = map.getLayer("imagery-dim").paint["fill-color"].match(/\d+/).map(Number);
+  assert.ok(grey / 255 >= map.getLayer("selection-dim").paint["fill-opacity"], "at least the standard veil's opacity");
   assert.equal(map.getLayer("imagery-lift").paint["fill-color"], "#000000", "screening onto black keeps the imagery");
   assert.equal(blend(), "normal");
 
