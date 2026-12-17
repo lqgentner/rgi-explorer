@@ -109,7 +109,6 @@ test("over imagery glaciers are light blue outlines without a fill, and every li
   const paint = (id, key) => map.getLayer(id).paint[key];
   assert.equal(paint("glaciers-fill", "fill-opacity"), 0);
   assert.equal(paint("selection-fill", "fill-opacity"), 0);
-  assert.equal(paint("selection-dim", "fill-opacity"), 0, "a clear fill cannot lift a selection out of the dimming");
   assert.equal(paint("glaciers-outline", "line-color"), "#03a9f4");
   assert.equal(paint("complex-members", "line-color"), "#03a9f4");
   assert.equal(paint("intersects", "line-color"), "#983dbc");
@@ -122,7 +121,7 @@ test("over imagery glaciers are light blue outlines without a fill, and every li
   rgiMap.setBase("standard");
   assert.equal(paint("glaciers-fill", "fill-opacity"), 1);
   assert.equal(paint("selection-fill", "fill-opacity"), 1);
-  assert.equal(paint("selection-dim", "fill-opacity"), 0.15);
+  assert.equal(paint("selection-dim", "fill-opacity"), 0.15, "the standard veil keeps its opacity across bases");
   assert.equal(paint("glaciers-outline", "line-color"), "#03a9f4");
   assert.equal(paint("complex-members", "line-color"), "#03a9f4");
   assert.equal(paint("intersects", "line-color"), "#801fa2");
@@ -134,7 +133,6 @@ test("over imagery glaciers are light blue outlines without a fill, and every li
   assert.equal(map.getSky()["atmosphere-blend"], 0.5, "fainter over the light map");
   rgiMap.setBase("imagery");
   assert.equal(paint("selection-fill", "fill-opacity"), 0);
-  assert.equal(paint("selection-dim", "fill-opacity"), 0);
   assert.equal(paint("regions-outline-2", "line-color"), "#d3dee4");
   assert.equal(map.getSky()["atmosphere-blend"], 0.8);
 });
@@ -154,7 +152,8 @@ test("imagery shows esri above Liberty's fills and lines and below its borders a
   assert.equal(map.layout("esri").visibility, "none");
   rgiMap.setBase("imagery");
   assert.equal(map.layout("esri").visibility, "visible");
-  assert.equal(map.indexOf("esri"), map.indexOf("road_one_way_arrow") + 1);
+  assert.equal(map.indexOf("imagery-dim"), map.indexOf("road_one_way_arrow") + 1, "its dimming lies right under it");
+  assert.equal(map.indexOf("esri"), map.indexOf("imagery-lift-complex") + 1);
   assert.ok(map.indexOf("esri") < map.indexOf("boundary"));
   assert.ok(map.indexOf("esri") < map.indexOf("label_place"));
   assert.ok(map.indexOf("esri") < map.indexOf("glaciers-fill"));
@@ -579,6 +578,42 @@ test("centerOn eases the point to the middle of the canvas less the padding, and
   map.calls.length = 0;
   rgiMap.centerOn([8.02, 46.4]);
   assert.deepEqual(map.calls, ['easeTo {"center":[8.02,46.4],"offset":[0,0]}']);
+});
+
+test("over imagery a selection dims the map from below: the imagery screens onto grey with the selection black", async () => {
+  const { rgiMap, map } = await build("?base=imagery");
+  const visible = (id) => map.layout(id).visibility === "visible";
+  const blend = () => map.getLayer("esri").paint?.["raster-layer-blend"] ?? "normal";
+  for (const id of ["imagery-dim", "imagery-lift", "imagery-lift-complex"]) {
+    assert.ok(map.indexOf(id) < map.indexOf("esri"), `${id} lies under the imagery`);
+  }
+  assert.ok(map.indexOf("imagery-dim") < map.indexOf("imagery-lift"));
+  /* Screening onto grey g veils the imagery in white at opacity g, as strong as the standard map's veil or stronger. */
+  const [grey] = map.getLayer("imagery-dim").paint["fill-color"].match(/\d+/).map(Number);
+  assert.ok(grey / 255 >= map.getLayer("selection-dim").paint["fill-opacity"], "at least the standard veil's opacity");
+  assert.equal(map.getLayer("imagery-lift").paint["fill-color"], "#000000", "screening onto black keeps the imagery");
+  assert.equal(blend(), "normal");
+
+  rgiMap.select(rgiId);
+  assert.deepEqual(map.getLayer("imagery-lift").filter, ["==", ["get", "rgi_id"], rgiId]);
+  assert.ok(visible("imagery-dim") && visible("imagery-lift") && !visible("imagery-lift-complex"));
+  assert.ok(!visible("selection-dim"), "no grey veil over the imagery");
+  assert.equal(blend(), "screen");
+
+  rgiMap.setBase("standard");
+  assert.ok(visible("selection-dim") && !visible("imagery-dim") && !visible("imagery-lift"));
+  assert.equal(blend(), "normal", "no blend while the imagery is off");
+  rgiMap.setBase("imagery");
+  assert.ok(visible("imagery-dim") && !visible("selection-dim"));
+
+  const complex = "RGI2000-v7.0-C-11-01323";
+  rgiMap.selectComplex(complex);
+  assert.deepEqual(map.getLayer("imagery-lift-complex").filter, ["==", ["get", "rgi_id"], complex]);
+  assert.ok(visible("imagery-dim") && visible("imagery-lift-complex") && !visible("imagery-lift"));
+  rgiMap.selectComplex(null);
+  for (const id of ["imagery-dim", "imagery-lift", "imagery-lift-complex", "selection-dim"])
+    assert.ok(!visible(id), id);
+  assert.equal(blend(), "normal", "the imagery blends only while it dims");
 });
 
 test("a complex is selected like a glacier: dimmed map, lifted complex, red outline, member outlines kept", async () => {
