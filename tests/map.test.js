@@ -579,7 +579,7 @@ test("centerOn eases the point to the middle of the canvas less the padding, and
   assert.deepEqual(map.calls, ['easeTo {"center":[8.02,46.4],"offset":[0,0]}']);
 });
 
-test("over imagery a selection dims the map from below: the imagery multiplies onto grey with the selection white", async () => {
+test("over imagery a selection dims the map from below: the imagery screens onto grey with the selection black", async () => {
   const { rgiMap, map } = await build("?base=imagery");
   const visible = (id) => map.layout(id).visibility === "visible";
   const blend = () => map.getLayer("esri").paint?.["raster-layer-blend"] ?? "normal";
@@ -587,14 +587,14 @@ test("over imagery a selection dims the map from below: the imagery multiplies o
     assert.ok(map.indexOf(id) < map.indexOf("esri"), `${id} lies under the imagery`);
   }
   assert.ok(map.indexOf("imagery-dim") < map.indexOf("imagery-lift"));
-  assert.equal(map.getLayer("imagery-lift").paint["fill-color"], "#ffffff", "multiplying by white keeps the imagery");
+  assert.equal(map.getLayer("imagery-lift").paint["fill-color"], "#000000", "screening onto black keeps the imagery");
   assert.equal(blend(), "normal");
 
   rgiMap.select(rgiId);
   assert.deepEqual(map.getLayer("imagery-lift").filter, ["==", ["get", "rgi_id"], rgiId]);
   assert.ok(visible("imagery-dim") && visible("imagery-lift") && !visible("imagery-lift-complex"));
   assert.ok(!visible("selection-dim"), "no grey veil over the imagery");
-  assert.equal(blend(), "multiply");
+  assert.equal(blend(), "screen");
 
   rgiMap.setBase("standard");
   assert.ok(visible("selection-dim") && !visible("imagery-dim") && !visible("imagery-lift"));

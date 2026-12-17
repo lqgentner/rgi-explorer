@@ -30,10 +30,10 @@ const DIM_GREY = "#5f6368";
 const DIM_OPACITY = 0.15;
 /*
  * Imagery has no fill to draw again, so its dimming goes under it: the imagery
- * is multiplied onto this grey, with the selection lifted out in white, which
- * leaves the selection's imagery as it is.
+ * screens onto this grey, a haze of 15% white, with the selection cut out in
+ * black, which leaves the selection's imagery as it is.
  */
-const IMAGERY_DIM = "#999999";
+const IMAGERY_DIM = "#262626";
 /* Red dashes over solid white, wider than OUTLINE_WIDTH and DIVIDE_WIDTH so that they cover them. */
 const SELECTION_WIDTH = ["interpolate", ["linear"], ["zoom"], 0, 2.2, 8, 1.8, 10, 2.4, 12, 2.5];
 const SELECTION_UNDER = { "line-color": "#ffffff" };
@@ -390,8 +390,8 @@ function buildStyle(liberty, rgi, state) {
     source: "esri",
     layout: { visibility: visibility(state.base === "imagery") },
   };
-  /* What the imagery is multiplied onto while a selection shows (see IMAGERY_DIM). */
-  const lift = { "fill-color": "#ffffff" };
+  /* What the imagery screens onto while a selection shows (see IMAGERY_DIM). */
+  const lift = { "fill-color": "#000000" };
   const imageryDim = [
     { id: "imagery-dim", type: "fill", source: "world", layout: NONE, paint: { "fill-color": IMAGERY_DIM } },
     { id: "imagery-lift", type: "fill", source: "data", "source-layer": "glaciers", layout: NONE, paint: { ...lift } },
@@ -877,8 +877,8 @@ export async function createMap(container, catalog, state, liberty = fetchLibert
     show("imagery-dim", imagery && lifted !== null);
     show("imagery-lift", imagery && lifted === "glacier");
     show("imagery-lift-complex", imagery && lifted === "complex");
-    /* Multiplying draws the imagery off screen and copies what lies below it every frame, so only while it dims. */
-    map.setPaintProperty("esri", "raster-layer-blend", imagery && lifted !== null ? "multiply" : "normal");
+    /* A blend draws the imagery off screen every frame, so only while it dims. */
+    map.setPaintProperty("esri", "raster-layer-blend", imagery && lifted !== null ? "screen" : "normal");
   };
   /* The toggles that are on, and the glaciers whose centerlines the selection draws again. */
   const toggles = new Set(state.layers);
