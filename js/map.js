@@ -31,6 +31,10 @@ const LOCATE_WAIT_MS = 30000;
  * white on the darker imagery. Imagery has no fill to draw again, so its veil
  * goes under it: the imagery screens onto a grey of the veil's opacity, with
  * the selection cut out in black, which leaves the selection's imagery as it is.
+ * There the veil covers the imagery alone, not the lines and labels above it,
+ * and shows where tiles have not loaded. A white veil hardly shows on light
+ * imagery, but a grey one, as on the standard map, needs a hole cut in it,
+ * which no blend can do: it would take the selection's own geometry.
  */
 const DIM_OPACITY = { standard: 0.15, imagery: 0.2 };
 const DIM_GREY = "#5f6368";

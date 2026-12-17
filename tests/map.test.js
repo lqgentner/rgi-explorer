@@ -121,6 +121,7 @@ test("over imagery glaciers are light blue outlines without a fill, and every li
   rgiMap.setBase("standard");
   assert.equal(paint("glaciers-fill", "fill-opacity"), 1);
   assert.equal(paint("selection-fill", "fill-opacity"), 1);
+  assert.equal(paint("selection-dim", "fill-opacity"), 0.15, "the standard veil keeps its opacity across bases");
   assert.equal(paint("glaciers-outline", "line-color"), "#03a9f4");
   assert.equal(paint("complex-members", "line-color"), "#03a9f4");
   assert.equal(paint("intersects", "line-color"), "#801fa2");
