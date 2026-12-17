@@ -68,8 +68,9 @@ const MIN_ZOOM = 0.5;
 /* The background on imagery, where the imagery has not loaded yet. */
 export const IMAGERY_BACKGROUND = "#3c4043";
 /*
- * Over imagery each label's colours turn round in lightness, and every halo
- * turns opaque and hard: a soft one loses light text on snow. These are
+ * Over imagery each label's text turns light (see lightText), its halo's
+ * lightness turns round, and every halo turns opaque and hard: a soft one
+ * loses light text on snow. These are
  * MapLibre's colours when a style gives none.
  */
 const LABEL_DEFAULTS = { "text-color": "#000000", "text-halo-color": "rgba(0, 0, 0, 0)" };
@@ -110,18 +111,15 @@ function hslToRgb(h, s, l) {
   return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)];
 }
 
-/* The least lightness of lifted text: a river's blue then sits near Mapbox's satellite water labels'. */
-const LIFT_MIN = 0.75;
-
 /**
- * A colour with its HSL lightness turned round, l to 1 - l, as rgba(); an
- * expression with each colour in it turned round; any other value as it is.
- * With `lift`, for text, the lightness goes into the light half, 1 - l / 2 but
- * at least LIFT_MIN, and the saturation half again, so grey and blue names
- * stand out of dark ground.
+ * `value` with each colour in it, a CSS colour or one in an expression,
+ * changed in HSL by `change`, as rgba() with its alpha kept; any other value
+ * as it is.
+ *
+ * @param {(h: number, s: number, l: number) => [number, number, number]} change
  */
-export function invertLightness(value, lift = false) {
-  if (Array.isArray(value)) return value.map((item) => invertLightness(item, lift));
+function changeHsl(value, change) {
+  if (Array.isArray(value)) return value.map((item) => changeHsl(item, change));
   const rgba = parseColor(value);
   if (!rgba) return value;
   const [r, g, b, a] = rgba;
@@ -137,11 +135,24 @@ export function invertLightness(value, lift = false) {
     h /= 6;
   }
   const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-  const [r2, g2, b2] = (
-    lift ? hslToRgb(h, Math.min(1, s * 1.5), Math.max(LIFT_MIN, 1 - l / 2)) : hslToRgb(h, s, 1 - l)
-  ).map((c) => Math.round(c * 255));
+  const [r2, g2, b2] = hslToRgb(...change(h, s, l)).map((c) => Math.round(c * 255));
   return `rgba(${r2}, ${g2}, ${b2}, ${Math.round(a * 1000) / 1000})`;
 }
+
+/** A colour, or each colour in an expression, with its HSL lightness turned round, l to 1 - l. */
+export const invertLightness = (value) => changeHsl(value, (h, s, l) => [h, s, 1 - l]);
+
+/**
+ * A label's text colour over imagery: its hue, its saturation doubled, so a
+ * lake's greyish blue stays blue, and lightness 1 - s / 4, whatever its lightness was. A grey name turns white,
+ * and a full colour, such as a river's blue, a light tint at 75 %, near
+ * Mapbox's satellite water labels.
+ */
+export const lightText = (value) =>
+  changeHsl(value, (h, s) => {
+    const saturation = Math.min(1, s * 2);
+    return [h, saturation, 1 - saturation / 4];
+  });
 
 /** A colour, or each colour in an expression, made opaque; a clear one, no halo, stays clear. */
 export function opaque(value) {
@@ -157,11 +168,18 @@ const labelPaint = (paint, base) =>
   base !== "imagery"
     ? paint
     : {
-        "text-color": invertLightness(paint["text-color"] ?? LABEL_DEFAULTS["text-color"], true),
+        "text-color": lightText(paint["text-color"] ?? LABEL_DEFAULTS["text-color"]),
         "text-halo-color": opaque(invertLightness(paint["text-halo-color"] ?? LABEL_DEFAULTS["text-halo-color"])),
         "text-halo-blur": 0,
       };
 const LABEL_KEYS = /** @type {const} */ (["text-color", "text-halo-color", "text-halo-blur"]);
+/*
+ * Liberty gives most street names a halo width but no colour, so no halo, and
+ * a path's name a halo half as wide: each gets the place names' white one, as
+ * wide, which turns dark over imagery like theirs.
+ */
+const STREET_HALO = { "text-halo-color": "#fff" };
+const STREET_HALO_WIDTH = { "text-halo-width": 1 };
 /* A fit that would fly longer than this, in ms, jumps there: a far flight is a long wait. */
 const FLY_MAX_MS = 2000;
 /** @type {ExpressionSpecification} */
@@ -350,6 +368,7 @@ function libertyLayers(liberty) {
   return liberty.layers.map((layer) => {
     const copy = structuredClone(layer);
     if (copy.id === "landcover_ice") copy.layout = { ...copy.layout, ...NONE };
+    if (copy.id.startsWith("highway-name")) copy.paint = { ...STREET_HALO, ...copy.paint, ...STREET_HALO_WIDTH };
     return copy;
   });
 }

@@ -13,6 +13,8 @@
     { "id": "road_major", "type": "line", "source": "openmaptiles", "source-layer": "transportation", "paint": { "line-color": "#ffffff" } },
     { "id": "road_one_way_arrow", "type": "symbol", "source": "openmaptiles", "source-layer": "transportation", "layout": { "icon-image": "arrow" } },
     { "id": "boundary", "type": "line", "source": "openmaptiles", "source-layer": "boundary", "paint": { "line-color": "#9e9cab" } },
+    { "id": "highway-name-minor", "type": "symbol", "source": "openmaptiles", "source-layer": "transportation_name", "layout": { "symbol-placement": "line", "text-field": "{name}", "text-font": ["Noto Sans Regular"] }, "paint": { "text-color": "#666", "text-halo-blur": 0.5, "text-halo-width": 1 } },
+    { "id": "label_other", "type": "symbol", "source": "openmaptiles", "source-layer": "place", "layout": { "text-field": "{name}", "text-font": ["Noto Sans Regular"] }, "paint": { "text-color": "#333", "text-halo-blur": 1, "text-halo-color": "#fff", "text-halo-width": 1 } },
     { "id": "label_place", "type": "symbol", "source": "openmaptiles", "source-layer": "place", "layout": { "text-field": "{name}", "text-font": ["Noto Sans Regular"] } },
     { "id": "label_poi", "type": "symbol", "source": "openmaptiles", "source-layer": "poi", "layout": { "text-field": "{name}", "text-font": ["Noto Sans Regular"] } },
     { "id": "label_country", "type": "symbol", "source": "openmaptiles", "source-layer": "place", "layout": { "text-field": "{name}", "text-font": ["Noto Sans Bold"] } }

@@ -1095,15 +1095,26 @@ test("a colour's lightness turns round, its hue, saturation and alpha kept, in h
     "rgba(0, 0, 0, 1)",
   ]);
   assert.equal(invertLightness(invertLightness("#3c4043")), "rgba(60, 64, 67, 1)", "turned round twice, it is back");
-  /* For text the lightness goes into the light half and the saturation rises half again. */
-  assert.equal(invertLightness("#000", true), "rgba(255, 255, 255, 1)");
-  assert.equal(invertLightness("#333", true), "rgba(230, 230, 230, 1)", "a grey name, light");
-  assert.equal(invertLightness("#495e91", true), "rgba(174, 189, 227, 1)", "a lake's name, a light blue");
-  assert.equal(
-    invertLightness("#74aee9", true),
-    "rgba(128, 191, 255, 1)",
-    "a river's name, a clear blue at the 75 % floor, not a dark one",
-  );
+});
+
+test("text over imagery keeps its hue, its saturation doubled, at a lightness of 1 - s / 4", async () => {
+  await loadPage();
+  const { lightText } = await load("js/map.js");
+  for (const grey of ["#000", "#333", "#666"])
+    assert.equal(lightText(grey), "rgba(255, 255, 255, 1)", `${grey}: white`);
+  assert.equal(lightText("#495e91"), "rgba(185, 201, 241, 1)", "a lake's name, a light blue");
+  assert.equal(lightText("#74aee9"), "rgba(128, 191, 255, 1)", "a river's name, a clear blue at 75 %, not a dark one");
+  assert.equal(lightText("#00668a"), "rgba(128, 222, 255, 1)", "the accent, a full colour, at 75 % too");
+  assert.equal(lightText("rgba(0, 0, 0, 0.5)"), "rgba(255, 255, 255, 0.5)", "its alpha kept");
+  assert.deepEqual(lightText(["interpolate", ["linear"], ["zoom"], 5, "#000", 10, "#666"]), [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    5,
+    "rgba(255, 255, 255, 1)",
+    10,
+    "rgba(255, 255, 255, 1)",
+  ]);
 });
 
 test("opaque gives a halo full opacity and leaves no halo clear", async () => {
@@ -1123,16 +1134,12 @@ test("opaque gives a halo full opacity and leaves no halo clear", async () => {
   ]);
 });
 
-test("over imagery each label's colours turn round in lightness, in an opaque, hard halo, and the standard map gets its own back", async () => {
+test("over imagery each label's text turns light, in an opaque, hard halo, and the standard map gets its own back", async () => {
   const { rgiMap, map } = await build("?base=imagery");
-  const { invertLightness } = await load("js/map.js");
+  const { lightText } = await load("js/map.js");
   const paint = (id, key) => map.getLayer(id).paint[key];
   for (const id of ["glacier-labels", "complex-labels"]) {
-    assert.equal(
-      paint(id, "text-color"),
-      invertLightness("#00668a", true),
-      `${id}: the accent turned round, a light blue`,
-    );
+    assert.equal(paint(id, "text-color"), lightText("#00668a"), `${id}: the accent, a light blue`);
     /* Their white at 70 %, as Liberty's lake names, turns round to an opaque black. */
     assert.equal(paint(id, "text-halo-color"), "rgba(0, 0, 0, 1)", `${id}: opaque black`);
     assert.equal(
@@ -1155,6 +1162,26 @@ test("over imagery each label's colours turn round in lightness, in an opaque, h
   assert.equal(paint("complex-labels", "text-color"), "#00668a");
   rgiMap.setBase("imagery");
   assert.equal(paint("glacier-labels", "text-halo-color"), "rgba(0, 0, 0, 1)");
+});
+
+test("a street's name, which Liberty gives no halo colour, gets the place names' white halo, dark over imagery", async () => {
+  const { rgiMap, map } = await build("?base=imagery");
+  const paint = (key) => map.getLayer("highway-name-minor").paint[key];
+  assert.equal(paint("text-halo-color"), "rgba(0, 0, 0, 1)", "an opaque black, as the other labels");
+  assert.equal(paint("text-halo-width"), 1);
+  assert.equal(paint("text-halo-blur"), 0);
+  rgiMap.setBase("standard");
+  assert.equal(paint("text-halo-color"), "#fff");
+  assert.equal(paint("text-halo-blur"), 0.5, "Liberty's own blur");
+});
+
+test("over imagery grey street and quarter names turn white, as the cities' black does, and grey again on the standard map", async () => {
+  const { rgiMap, map } = await build("?base=imagery");
+  const color = (id) => map.getLayer(id).paint["text-color"];
+  for (const id of ["highway-name-minor", "label_other"]) assert.equal(color(id), "rgba(255, 255, 255, 1)", id);
+  rgiMap.setBase("standard");
+  assert.equal(color("highway-name-minor"), "#666");
+  assert.equal(color("label_other"), "#333");
 });
 
 test("the pole limit rises with the zoom: about 66° on a small globe, 78.5° on one the canvas's size", async () => {
