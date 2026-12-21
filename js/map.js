@@ -793,29 +793,39 @@ function stopAt(radius, width, height) {
  * MapLibre's setZoom keeps only the zoom of an answer, and asks again with
  * the old centre and that zoom; the second ask gets the first answer.
  *
- * @param {{getCanvas(): HTMLCanvasElement, getCenter(): {lat: number}, getZoom(): number, getMinZoom(): number, getMaxZoom(): number}} map
+ * The constraint must not read the camera from `map`, not even its zoom limits.
+ * While a move runs with terrain on, MapLibre calls it to work out the camera
+ * that map.getZoom() and its siblings return, so such a read would call the
+ * constraint again without end. It keeps the camera of the last move instead.
+ *
+ * @param {{getCanvas(): HTMLCanvasElement, getCenter(): {lat: number}, getZoom(): number, on(type: "move", listener: () => void): unknown}} map
  * @param {new (lng: number, lat: number) => any} LngLat
  */
 export function poleConstraint(map, LngLat) {
   let last = null;
+  const read = () => ({ lat: map.getCenter().lat, zoom: map.getZoom() });
+  let drawn = read();
+  map.on("move", () => {
+    drawn = read();
+  });
   return (lngLat, zoom) => {
     if (last && lngLat.lng === last.lng && lngLat.lat === last.lat && zoom === last.answer.zoom) return last.answer;
     const { style } = map.getCanvas();
     const width = Number.parseFloat(style.width) || 0;
     const height = Number.parseFloat(style.height) || 0;
-    let [lat, wanted] = [lngLat.lat, Math.min(zoom, map.getMaxZoom())];
+    let [lat, wanted] = [lngLat.lat, Math.min(zoom, MAX_ZOOM)];
     const limited = holdFromPoles(lat, wanted, width, height);
     if (limited !== lat && wanted >= FLAT_FROM) {
       /* The flat map's scale does not change with latitude, and MapLibre pans it at one zoom. */
       lat = limited;
     } else if (limited !== lat) {
-      const radius = Math.min(globeRadius(lat, wanted), globeRadius(map.getCenter().lat, map.getZoom()));
+      const radius = Math.min(globeRadius(lat, wanted), globeRadius(drawn.lat, drawn.zoom));
       lat = Math.sign(lat) * stopAt(radius, width, height);
       wanted = Math.log2((radius * 2 * Math.PI * cosLat(lat)) / 512);
     }
     const answer = {
       center: lat === lngLat.lat ? lngLat : new LngLat(lngLat.lng, lat),
-      zoom: Math.min(Math.max(map.getMinZoom() + Math.log2(cosLat(lat)), wanted), map.getMaxZoom()),
+      zoom: Math.min(Math.max(MIN_ZOOM + Math.log2(cosLat(lat)), wanted), MAX_ZOOM),
     };
     last = lat === lngLat.lat ? null : { lng: lngLat.lng, lat: lngLat.lat, answer };
     return answer;
