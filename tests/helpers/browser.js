@@ -68,6 +68,7 @@ export class FakeMap {
     this.zoom = this.#clampZoom(options.zoom ?? 0);
     /** The constraint the page set with setTransformConstrain. */
     this.constrain = null;
+    this.scrollZoom = { renderFrame() {} };
     this.pitch = 0;
     this.bearing = 0;
     for (const layer of options.style?.layers ?? []) {

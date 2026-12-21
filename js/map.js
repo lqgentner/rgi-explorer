@@ -798,7 +798,13 @@ function stopAt(radius, width, height) {
  * that map.getZoom() and its siblings return, so such a read would call the
  * constraint again without end. It keeps the camera of the last move instead.
  *
- * @param {{getCanvas(): HTMLCanvasElement, getCenter(): {lat: number}, getZoom(): number, on(type: "move", listener: () => void): unknown}} map
+ * The wheel first asks how far it may zoom, keeps only the zoom of the answer,
+ * and then zooms there. An answer that moved the centre back would count its
+ * change of zoom twice, once in the wheel's target and once in the move, and
+ * undo two thirds of each step out. So while the wheel works out its frame the
+ * constraint keeps to the zoom limits, and the pole limit holds the move.
+ *
+ * @param {{getCanvas(): HTMLCanvasElement, getCenter(): {lat: number}, getZoom(): number, on(type: "move", listener: () => void): unknown, scrollZoom: {renderFrame(): any}}} map
  * @param {new (lng: number, lat: number) => any} LngLat
  */
 export function poleConstraint(map, LngLat) {
@@ -808,7 +814,22 @@ export function poleConstraint(map, LngLat) {
   map.on("move", () => {
     drawn = read();
   });
+  let wheelAsks = false;
+  const wheel = map.scrollZoom;
+  const renderFrame = wheel.renderFrame.bind(wheel);
+  wheel.renderFrame = () => {
+    /* MapLibre keeps the camera it derives here, so that it is not derived without the pole limit below. */
+    map.getZoom();
+    wheelAsks = true;
+    try {
+      return renderFrame();
+    } finally {
+      wheelAsks = false;
+    }
+  };
+  const inLimits = (lat, zoom) => Math.min(Math.max(MIN_ZOOM + Math.log2(cosLat(lat)), zoom), MAX_ZOOM);
   return (lngLat, zoom) => {
+    if (wheelAsks) return { center: lngLat, zoom: inLimits(lngLat.lat, zoom) };
     if (last && lngLat.lng === last.lng && lngLat.lat === last.lat && zoom === last.answer.zoom) return last.answer;
     const { style } = map.getCanvas();
     const width = Number.parseFloat(style.width) || 0;
@@ -825,7 +846,7 @@ export function poleConstraint(map, LngLat) {
     }
     const answer = {
       center: lat === lngLat.lat ? lngLat : new LngLat(lngLat.lng, lat),
-      zoom: Math.min(Math.max(MIN_ZOOM + Math.log2(cosLat(lat)), wanted), MAX_ZOOM),
+      zoom: inLimits(lat, wanted),
     };
     last = lat === lngLat.lat ? null : { lng: lngLat.lng, lat: lngLat.lat, answer };
     return answer;
