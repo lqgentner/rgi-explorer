@@ -11,6 +11,9 @@ export const REPO = path.join(import.meta.dirname, "..", "..");
 
 const PAGE_URL = "https://lqgentner.github.io/rgi-explorer/";
 
+/* The page opens on the reader's part of the world, by time zone. In UTC every machine opens the default view. */
+process.env.TZ = "UTC";
+
 /* The page never exports its map, so the fake records each instance and the
  * harness hands the test the one the modules are using. */
 let created = [];
