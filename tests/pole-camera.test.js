@@ -25,6 +25,8 @@ const INTERNALS = [
   "projectCamera",
   "getCameraMath",
   "constrainState",
+  "Camera",
+  "createMapStore",
 ];
 const build = readFileSync(new URL("../node_modules/maplibre-gl/dist/maplibre-gl-dev.mjs", import.meta.url), "utf8");
 const exported = build.replace(
@@ -37,6 +39,8 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 writeFileSync(join(dir, "maplibre.mjs"), exported);
 const ml = await import(pathToFileURL(join(dir, "maplibre.mjs")).href);
 const { LngLat, Point } = ml;
+/* MapLibre asks for reduced motion before it eases. */
+globalThis.matchMedia ??= () => /** @type {any} */ ({ matches: false, addEventListener() {}, addListener() {} });
 
 /* The page's map: a 1280 x 900 canvas and its zoom limits. */
 const [WIDTH, HEIGHT, MIN_ZOOM, MAX_ZOOM] = [1280, 900, 0.5, 18];
@@ -45,13 +49,15 @@ const radius = ({ center, zoom }) => (512 * 2 ** zoom) / (2 * Math.PI * cosDeg(c
 
 /** A globe camera at `lat`, `zoom`, constrained as the page constrains it, with MapLibre's moves. */
 function globe(lat, zoom) {
-  const camera = { view: null };
+  const camera = { view: { center: new LngLat(-113.6, lat), zoom } };
+  let onMove = () => {};
   const map = {
     getCanvas: () => ({ style: { width: `${WIDTH}px`, height: `${HEIGHT}px` } }),
     getCenter: () => camera.view.center,
     getZoom: () => camera.view.zoom,
-    getMinZoom: () => MIN_ZOOM,
-    getMaxZoom: () => MAX_ZOOM,
+    on: (_type, listener) => {
+      onMove = listener;
+    },
   };
   const context = ml.createCameraContext({
     projection: "vertical-perspective",
@@ -60,6 +66,7 @@ function globe(lat, zoom) {
   const motions = ml.getCameraMotions(context);
   const settle = (view) => {
     camera.view = ml.constrainState(view, context);
+    onMove();
   };
   settle({
     ...ml.createCameraViewState({ minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }),
@@ -154,5 +161,68 @@ test("at the stop each turn of the wheel zooms as far as it asks, wherever the p
       camera.wheel(zoomDelta, y);
       same(radius(camera.view), asked, `${zoomDelta} about y ${y}, at ${camera.view.center.lat}°`);
     }
+  }
+});
+
+/*
+ * MapLibre raises a moving camera above the terrain while it works out the
+ * camera that getZoom() and its siblings return, and calls the constraint on
+ * the way. A constraint that reads one of them recurses until the stack ends.
+ */
+test("a tilt that the terrain lifts ends, and does not call the constraint from itself", () => {
+  const frames = [];
+  let raised = 0;
+  const camera = new ml.Camera({
+    store: ml.createMapStore(),
+    minZoom: MIN_ZOOM,
+    maxZoom: MAX_ZOOM,
+    minPitch: 0,
+    maxPitch: 60,
+    bearingSnap: 0,
+    zoomSnap: 0,
+    renderWorldCopies: true,
+    centerClampedToGround: false,
+    /* Ground above the camera, wherever it is. */
+    terrain: {
+      getElevationForLngLat: () => {
+        raised += 1;
+        return 1e7;
+      },
+      getElevationAndDEMStateForLngLat: () => ({ elevation: 0, demState: "loaded" }),
+      getMinTileElevationForLngLatZoom: () => 0,
+      getCoverageIndex: () => null,
+    },
+    renderLoop: { requestRenderFrame: (callback) => frames.push(callback), cancelRenderFrame: () => {} },
+  });
+  camera.resize(WIDTH, HEIGHT, true);
+  camera.getCanvas = () => ({ style: { width: `${WIDTH}px`, height: `${HEIGHT}px` } });
+  camera.jumpTo({ center: [7.4514, 46.9605], zoom: 17.99 });
+  camera.setConstrainOverride(poleConstraint(camera, LngLat));
+  raised = 0;
+  camera.easeTo({ pitch: 60, duration: 1000 });
+  for (let i = 0; i < 3; i++) for (const frame of frames.splice(0)) frame();
+  assert.ok(raised > 0, "the terrain was asked");
+  assert.ok(Number.isFinite(camera.getZoom()));
+});
+
+test("the constraint reads no camera from the map while it runs, at the pole limit either", () => {
+  let running = false;
+  const camera = (value) => () => {
+    assert.ok(!running, "read the camera inside the constraint");
+    return value;
+  };
+  const constrain = poleConstraint(
+    {
+      getCanvas: () => ({ style: { width: `${WIDTH}px`, height: `${HEIGHT}px` } }),
+      getCenter: camera({ lat: 78 }),
+      getZoom: camera(1.27),
+      on: () => {},
+    },
+    LngLat,
+  );
+  running = true;
+  for (const zoom of [1.27, 17.99]) {
+    const { center } = constrain(new LngLat(0, 89), zoom);
+    assert.ok(center.lat < 89, `held back at zoom ${zoom}`);
   }
 });
