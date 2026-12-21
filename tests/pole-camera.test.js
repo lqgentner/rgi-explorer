@@ -39,7 +39,8 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 writeFileSync(join(dir, "maplibre.mjs"), exported);
 const ml = await import(pathToFileURL(join(dir, "maplibre.mjs")).href);
 const { LngLat, Point } = ml;
-/* MapLibre asks for reduced motion before it eases. */
+/* MapLibre asks for reduced motion before it eases, and for the unit of a wheel event. */
+globalThis.WheelEvent ??= /** @type {any} */ ({ DOM_DELTA_LINE: 1 });
 globalThis.matchMedia ??= () => /** @type {any} */ ({ matches: false, addEventListener() {}, addListener() {} });
 
 /* The page's map: a 1280 x 900 canvas and its zoom limits. */
@@ -51,7 +52,35 @@ const radius = ({ center, zoom }) => (512 * 2 ** zoom) / (2 * Math.PI * cosDeg(c
 function globe(lat, zoom) {
   const camera = { view: { center: new LngLat(-113.6, lat), zoom } };
   let onMove = () => {};
+  const canvas = {
+    clientWidth: WIDTH,
+    clientHeight: HEIGHT,
+    offsetWidth: WIDTH,
+    offsetHeight: HEIGHT,
+    clientLeft: 0,
+    clientTop: 0,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: WIDTH, height: HEIGHT }),
+  };
+  /* MapLibre's own wheel handler, on this camera. */
+  const scrollZoom = new ml.ScrollZoomHandler(
+    /** @type {any} */ (canvas),
+    /** @type {any} */ ({ isEnabled: () => false }),
+    /** @type {any} */ ({
+      get context() {
+        return context;
+      },
+      get renderedState() {
+        return camera.view;
+      },
+      get proposedProjectedCamera() {
+        return ml.projectCamera(camera.view, context);
+      },
+      getZoomSnap: () => 0,
+    }),
+  );
+  scrollZoom.enable();
   const map = {
+    scrollZoom,
     getCanvas: () => ({ style: { width: `${WIDTH}px`, height: `${HEIGHT}px` } }),
     getCenter: () => camera.view.center,
     getZoom: () => camera.view.zoom,
@@ -109,6 +138,17 @@ function globe(lat, zoom) {
       });
       for (let i = 1; i <= 30; i++) settle(ease.easeFunc(camera.view, context, i / 30));
     },
+    /** `turns` notches of a mouse wheel at `x`, `y`, one each three frames, through MapLibre's wheel handler. */
+    scroll(turns, deltaY, x, y) {
+      const wheel = { deltaMode: 0, deltaY, clientX: x, clientY: y, shiftKey: false, preventDefault() {} };
+      for (let frame = 0; frame < turns * 3 + 20; frame++) {
+        ml.setNow(frame * 16);
+        if (frame < turns * 3 && frame % 3 === 0) scrollZoom.wheel(/** @type {any} */ (wheel));
+        const { zoomDelta, around } = scrollZoom.renderFrame() ?? {};
+        if (zoomDelta) settle(motions.rollPitchBearingZoom(camera.view, context, { zoomDelta, around }));
+      }
+      ml.restoreNow();
+    },
     /** One turn of the wheel, `zoomDelta` about the pointer at `y`. */
     wheel(zoomDelta, y) {
       settle(motions.rollPitchBearingZoom(camera.view, context, { zoomDelta, around: new Point(WIDTH / 2, y) }));
@@ -164,6 +204,27 @@ test("at the stop each turn of the wheel zooms as far as it asks, wherever the p
   }
 });
 
+test("a wheel zooms out near a pole as fast as it does at the equator", () => {
+  /* Notches of MapLibre's WheelEvent size, which it takes for a mouse wheel at once. */
+  const notch = 4.000244140625 * 25;
+  const size = 512 * 2 ** 3;
+  const zoomOf = (lat) => Math.log2((size * cosDeg(lat)) / 512);
+  for (const [lat, y] of [
+    [78.4, 650],
+    [78.4, HEIGHT / 2],
+    [-80, 250],
+  ]) {
+    const [pole, equator] = [globe(lat, zoomOf(lat)), globe(0, zoomOf(0))];
+    for (const turns of [5, 5, 5]) {
+      pole.scroll(turns, notch, 850, y);
+      equator.scroll(turns, notch, WIDTH / 2, HEIGHT / 2);
+      const [actual, expected] = [radius(pole.view), radius(equator.view)];
+      assert.ok(Math.abs(Math.log2(actual / expected)) < 0.02, `from ${lat}°: ${actual} px, not ${expected} px`);
+    }
+    assert.ok(Math.abs(pole.view.center.lat) < 75, `the pole limit holds: ${pole.view.center.lat}°`);
+  }
+});
+
 /*
  * MapLibre raises a moving camera above the terrain while it works out the
  * camera that getZoom() and its siblings return, and calls the constraint on
@@ -196,6 +257,7 @@ test("a tilt that the terrain lifts ends, and does not call the constraint from 
   });
   camera.resize(WIDTH, HEIGHT, true);
   camera.getCanvas = () => ({ style: { width: `${WIDTH}px`, height: `${HEIGHT}px` } });
+  camera.scrollZoom = { renderFrame() {} };
   camera.jumpTo({ center: [7.4514, 46.9605], zoom: 17.99 });
   camera.setConstrainOverride(poleConstraint(camera, LngLat));
   raised = 0;
@@ -217,6 +279,7 @@ test("the constraint reads no camera from the map while it runs, at the pole lim
       getCenter: camera({ lat: 78 }),
       getZoom: camera(1.27),
       on: () => {},
+      scrollZoom: { renderFrame() {} },
     },
     LngLat,
   );
